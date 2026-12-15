@@ -1,0 +1,420 @@
+use super::*;
+use aoi_engine::{default_lazer, media, Catalog, Source};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::io::Write;
+use std::sync::{Arc, Mutex};
+use std::time::{Instant, SystemTime};
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Settings {
+    folder: PathBuf,
+    custom: Option<PathBuf>,
+    #[serde(default)]
+    recent: Vec<PathBuf>,
+}
+impl Default for Settings {
+    fn default() -> Self {
+        let user = std::env::var_os("USERPROFILE").unwrap_or_default();
+        Self {
+            folder: PathBuf::from(user).join("Music/aoi"),
+            custom: None,
+            recent: vec![],
+        }
+    }
+}
+fn local() -> PathBuf {
+    PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
+}
+fn settings_file() -> PathBuf {
+    #[cfg(feature = "qa")]
+    if let Some(dir) = std::env::var_os("AOI_TEST") {
+        return PathBuf::from(dir).join("settings.json");
+    }
+    local().join("aoi/settings.json")
+}
+struct Index {
+    cat: Catalog,
+    bytes: Vec<u8>,
+    source: Source,
+    stamp: Vec<Option<SystemTime>>,
+    version: u32,
+    thumbs: Mutex<HashMap<PathBuf, Vec<u8>>>,
+}
+pub struct Library {
+    cfg: Mutex<Settings>,
+    index: Mutex<Option<Arc<Index>>>,
+    pub busy: AtomicBool,
+    pub cancel: AtomicBool,
+    pub exit: AtomicBool,
+}
+fn game_paths() -> Vec<PathBuf> {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, INVALID_HANDLE_VALUE},
+        System::{Diagnostics::ToolHelp::*, Threading::*},
+    };
+    let mut found = Vec::new();
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap == INVALID_HANDLE_VALUE {
+            return found;
+        }
+        let mut p: PROCESSENTRY32W = std::mem::zeroed();
+        p.dwSize = std::mem::size_of_val(&p) as u32;
+        let mut more = Process32FirstW(snap, &mut p);
+        while more != 0 {
+            let end = p
+                .szExeFile
+                .iter()
+                .position(|&n| n == 0)
+                .unwrap_or(p.szExeFile.len());
+            if String::from_utf16_lossy(&p.szExeFile[..end]).eq_ignore_ascii_case("osu!.exe") {
+                let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, p.th32ProcessID);
+                if !h.is_null() {
+                    let mut buf = vec![0u16; 32768];
+                    let mut len = buf.len() as u32;
+                    if QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut len) != 0 {
+                        let mut path =
+                            PathBuf::from(String::from_utf16_lossy(&buf[..len as usize]));
+                        path.pop();
+                        found.push(path);
+                    }
+                    CloseHandle(h);
+                }
+            }
+            more = Process32NextW(snap, &mut p);
+        }
+        CloseHandle(snap);
+    }
+    found
+}
+impl Library {
+    pub fn new() -> Self {
+        let path = settings_file();
+        let data = fs::read(&path).or_else(|e| {
+            if !cfg!(feature = "qa") {
+                fs::read(local().join("BeatShelf/settings.json"))
+            } else {
+                Err(e)
+            }
+        });
+        let mut cfg: Settings = data
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        if cfg!(feature = "qa") {
+            cfg.folder = path.parent().unwrap().join("exports");
+        }
+        Self {
+            cfg: Mutex::new(cfg),
+            index: Mutex::new(None),
+            busy: false.into(),
+            cancel: false.into(),
+            exit: false.into(),
+        }
+    }
+    fn index(&self) -> Option<Arc<Index>> {
+        self.index.lock().unwrap().clone()
+    }
+    fn cfg(&self) -> Settings {
+        self.cfg.lock().unwrap().clone()
+    }
+    fn config(&self, app: &AppHandle) {
+        let cfg = self.cfg();
+        let idx = self.index();
+        let root = idx
+            .as_ref()
+            .map(|x| x.source.root.clone())
+            .or(cfg.custom)
+            .unwrap_or_else(default_lazer);
+        reply(
+            app,
+            json!({"type":"config","folder":cfg.folder,"root":root,"kind":idx.as_ref().map(|x|&x.source.kind)}),
+        );
+    }
+    fn persist(&self, app: &AppHandle) -> Result<()> {
+        self.config(app);
+        let path = settings_file();
+        let dir = path.parent().unwrap();
+        fs::create_dir_all(dir)?;
+        let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+        tmp.write_all(&serde_json::to_vec(&self.cfg())?)?;
+        tmp.persist(path)?;
+        Ok(())
+    }
+    fn choices(&self, app: &AppHandle, error: Option<String>) {
+        self.config(app);
+        let cfg = self.cfg();
+        let mut candidates: Vec<Source> = vec![];
+        let places = cfg
+            .custom
+            .into_iter()
+            .chain(cfg.recent)
+            .chain([default_lazer()])
+            .chain(game_paths())
+            .chain([local().join("osu!")]);
+        for p in places {
+            if let Ok(s) = Source::locate(&p.to_string_lossy()) {
+                if !candidates
+                    .iter()
+                    .any(|a| a.root == s.root && a.kind == s.kind)
+                {
+                    candidates.push(s)
+                }
+            }
+        }
+        reply(
+            app,
+            json!({"type":"choices","candidates":candidates,"error":error,"root":self.index().map(|x|x.source.root.clone())}),
+        );
+    }
+    fn scan(&self, app: &AppHandle, input: &str, auto: bool) -> Result<()> {
+        let source = Source::locate(input)?;
+        let stamp = source.stamp();
+        if auto && self.index().is_none_or(|x| x.stamp == stamp) {
+            return Ok(());
+        }
+        let cat = source.read(&|current, total| {
+            if !auto {
+                reply(
+                    app,
+                    json!({"type":"progress","current":current,"total":total}),
+                )
+            }
+        })?;
+        ensure!(
+            !cat.tracks.is_empty(),
+            "В этой папке пока нет карт. Проверь путь или импортируй карты в osu!."
+        );
+        if auto && source.stamp() != stamp {
+            return Ok(());
+        }
+        let version = self.index().map_or(1, |x| x.version + 1);
+        let mut note = cat.note.clone();
+        let bytes = serde_json::to_vec(&cat)?;
+        if !auto {
+            let mut cfg = self.cfg.lock().unwrap();
+            cfg.custom = Some(source.selection.clone());
+            cfg.recent.retain(|p| p != &source.selection);
+            cfg.recent.insert(0, source.selection.clone());
+            cfg.recent.truncate(4);
+        }
+        *self.index.lock().unwrap() = Some(Arc::new(Index {
+            source,
+            stamp,
+            cat,
+            version,
+            bytes,
+            thumbs: Default::default(),
+        }));
+        if !auto && self.persist(app).is_err() {
+            note = "Не удалось запомнить папку.".into()
+        }
+        reply(
+            app,
+            json!({"type":if auto{"updated"}else{"loaded"},"version":version,"note":note}),
+        );
+        Ok(())
+    }
+    fn load(&self, app: &AppHandle, path: Option<PathBuf>) {
+        let Some(p) = path else {
+            self.choices(app, None);
+            return;
+        };
+        self.config(app);
+        reply(app, json!({"type":"loading","input":p}));
+        if let Err(e) = self.scan(app, &p.to_string_lossy(), false) {
+            self.choices(app, Some(e.to_string()))
+        }
+    }
+    fn check(&self, folder: &Path) -> Result<()> {
+        if let Some(idx) = self.index() {
+            media::check_folder(folder, &idx.source)?
+        }
+        for path in self.cfg().recent {
+            if let Ok(source) = Source::locate(&path.to_string_lossy()) {
+                media::check_folder(folder, &source)?
+            }
+        }
+        Ok(())
+    }
+    pub fn command(&self, app: &AppHandle, msg: &Value, op: &str) -> Result<()> {
+        let win = app.get_webview_window("main").context("Окно закрыто")?;
+        match op {
+            "show" => {
+                let path = self.cfg().folder;
+                self.check(&path)?;
+                fs::create_dir_all(&path)?;
+                let explorer = PathBuf::from(std::env::var_os("SystemRoot").context("Windows")?)
+                    .join("explorer.exe");
+                std::process::Command::new(explorer).arg(&path).spawn()?;
+            }
+            "config" => self.config(app),
+            "choices" | "auto" => self.choices(app, None),
+            "load" => self.load(app, self.cfg().custom),
+            "check" => {
+                if let Some(old) = self.index() {
+                    let _ = self.scan(app, &old.source.selection.to_string_lossy(), true);
+                }
+            }
+            "connect" => self.load(app, msg["path"].as_str().map(PathBuf::from)),
+            "source" | "folder" => {
+                let src = op == "source";
+                let title = if src {
+                    "Выбери папку osu!, Songs или хранилище lazer"
+                } else {
+                    "Куда сохранять музыку и фоны"
+                };
+                let cfg = self.cfg();
+                let start = if src {
+                    cfg.custom.unwrap_or_else(default_lazer)
+                } else {
+                    cfg.folder
+                };
+                let mut dialog = rfd::FileDialog::new().set_title(title).set_parent(&win);
+                if start.is_dir() {
+                    dialog = dialog.set_directory(&start)
+                }
+                if let Some(p) = dialog.pick_folder() {
+                    if src {
+                        self.load(app, Some(p))
+                    } else {
+                        self.check(&p)?;
+                        self.cfg.lock().unwrap().folder = p;
+                        self.persist(app)?;
+                    }
+                }
+            }
+            "save" => self.save(app, msg)?,
+            _ => bail!("Неизвестная команда"),
+        }
+        Ok(())
+    }
+    fn save(&self, app: &AppHandle, msg: &Value) -> Result<()> {
+        let idx = self.index().context("Медиатека не загружена")?;
+        ensure!(
+            msg["version"] == idx.version,
+            "Список обновился. Выбери трек заново."
+        );
+        let mode = msg["mode"].as_str().context("Режим")?;
+        let cover = msg["cover"].as_str().unwrap_or("square");
+        let banner = msg["data"].as_str().unwrap_or_default();
+        let items: Vec<[usize; 2]> = serde_json::from_value(msg["items"].clone())?;
+        let folder = self.cfg().folder;
+        self.check(&folder)?;
+        let mut jobs = vec![];
+        for [id, p] in items {
+            let t = idx.cat.tracks.get(id).context("Трек не найден")?;
+            if mode == "both" {
+                jobs.push((t, p, "mp3"));
+                jobs.push((t, p, "bg"))
+            } else {
+                jobs.push((t, p, mode))
+            }
+        }
+        let total = jobs.len();
+        let (mut done, mut errors) = (0, 0);
+        let mut first = None;
+        let mut file = None;
+        let mut timer = Instant::now();
+        for (t, p, kind) in jobs {
+            if self.cancel.load(Ordering::Acquire) {
+                break;
+            }
+            if done + errors == 0 || timer.elapsed().as_millis() > 110 {
+                reply(
+                    app,
+                    json!({"type":"saving","done":done+errors,"total":total,"title":t.title}),
+                );
+                timer = Instant::now()
+            }
+            match media::save(&folder, t, p, kind, cover, banner, &self.cancel) {
+                Ok(name) => {
+                    file = Some(name);
+                    done += 1
+                }
+                Err(_) if self.cancel.load(Ordering::Acquire) => break,
+                Err(e) => {
+                    errors += 1;
+                    if first.is_none() {
+                        first = Some(format!("{} — {e}", t.title))
+                    }
+                }
+            }
+        }
+        reply(
+            app,
+            json!({"type":"saved","done":done,"errors":errors,"firstError":first,"cancelled":self.cancel.load(Ordering::Acquire),"file":file,"mode":mode}),
+        );
+        Ok(())
+    }
+    pub fn resource(&self, path: &str) -> Result<(&'static str, Vec<u8>)> {
+        let idx = self.index().context("Нет медиатеки")?;
+        if path == "/library" {
+            return Ok(("application/json", idx.bytes.clone()));
+        }
+        let mut bits = path.trim_matches('/').split('/');
+        let kind = bits.next().context("Запрос")?;
+        ensure!(
+            bits.next().context("Версия")?.parse::<u32>()? == idx.version,
+            "Старая версия"
+        );
+        let id = bits.next().context("ID")?.parse::<usize>()?;
+        let t = idx.cat.tracks.get(id).context("Трек не найден")?;
+        match kind {
+            "time" => Ok((
+                "application/json",
+                serde_json::to_vec(&media::duration(&t.audio)?)?,
+            )),
+            "audio" if t.has_audio => {
+                ensure!(
+                    t.audio.metadata()?.len() < 512_000_000,
+                    "Аудиофайл слишком большой"
+                );
+                Ok((
+                    match t.format.as_str() {
+                        "OGG" => "audio/ogg",
+                        "WAV" => "audio/wav",
+                        _ => "audio/mpeg",
+                    },
+                    fs::read(&t.audio)?,
+                ))
+            }
+            "art" => Ok(("application/json", serde_json::to_vec(t.art())?)),
+            "image" | "thumb" => {
+                let p = t
+                    .art()
+                    .get(bits.next().unwrap_or("0").parse::<usize>()?)
+                    .context("Нет фона")?;
+                if kind == "thumb" {
+                    if let Some(b) = idx.thumbs.lock().unwrap().get(&p.path) {
+                        return Ok(("image/jpeg", b.clone()));
+                    }
+                    let data = media::jpeg(&p.path, 168, 108, true, 82)?;
+                    let mut cache = idx.thumbs.lock().unwrap();
+                    if cache.len() >= 380 {
+                        let k = cache.keys().next().cloned().unwrap();
+                        cache.remove(&k);
+                    }
+                    cache.insert(p.path.clone(), data.clone());
+                    Ok(("image/jpeg", data))
+                } else {
+                    ensure!(
+                        p.path.metadata()?.len() < 100_000_000,
+                        "Фон слишком большой"
+                    );
+                    Ok((
+                        match p.ext.as_str() {
+                            "gif" => "image/gif",
+                            "png" => "image/png",
+                            "bmp" => "image/bmp",
+                            "webp" => "image/webp",
+                            _ => "image/jpeg",
+                        },
+                        fs::read(&p.path)?,
+                    ))
+                }
+            }
+            _ => bail!("Нет файла"),
+        }
+    }
+}

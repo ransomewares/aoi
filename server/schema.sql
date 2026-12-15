@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS login (
+  state TEXT PRIMARY KEY, challenge TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL,
+  proof TEXT, uid INTEGER, name TEXT, tries INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS login_expires ON login(expires);
+CREATE TABLE IF NOT EXISTS sessions (
+  hash TEXT PRIMARY KEY, uid INTEGER NOT NULL, name TEXT NOT NULL, expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS session_expires ON sessions(expires);
+CREATE INDEX IF NOT EXISTS session_user ON sessions(uid);
+CREATE TABLE IF NOT EXISTS profiles (
+  uid INTEGER PRIMARY KEY, revision INTEGER NOT NULL, payload TEXT NOT NULL
+);

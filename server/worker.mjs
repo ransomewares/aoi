@@ -1,0 +1,147 @@
+// aoi — osu! authorization gateway. Never forward provider access tokens to the player.
+const enc = new TextEncoder()
+const hex = b => Array.from(new Uint8Array(b), v => v.toString(16).padStart(2,'0')).join('')
+const random = () => hex(crypto.getRandomValues(new Uint8Array(32)))
+const digest = async s => hex(await crypto.subtle.digest('SHA-256',enc.encode(s)))
+const tokenPattern = /^[a-f0-9]{64}$/
+const now = () => Math.floor(Date.now()/1000)
+const maxBytes = 196608
+const base = {
+  'Access-Control-Allow-Origin':'http://tauri.localhost',
+  'Access-Control-Allow-Methods':'GET, POST, PUT, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers':'Authorization, Content-Type, If-Match',
+  'Access-Control-Max-Age':'3600',
+  'Cache-Control':'no-store','Referrer-Policy':'no-referrer',
+  'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',
+  'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+}
+const json = (body,status=200) => Response.json(body,{status,headers:base})
+const fail = (status, error) => json({error},status)
+function page(text,code='',status=200){
+  return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>aoi · osu!</title><style>body{background:#101014;color:#f5f4fb;font:17px/1.6 system-ui;margin:0;display:grid;place-items:center;min-height:100vh}
+  main{text-align:center;width:min(440px,83vw)}b{font-size:30px;color:#ff88ac;letter-spacing:-1px}h1{font-size:26px;line-height:1.3}
+  p{color:#aaaab7;font-size:15px}strong{padding:10px 24px 12px;display:inline-block;font:600 36px/1.6 ui-monospace,monospace;letter-spacing:.13em;background:#25242b;border-radius:20px;user-select:all}</style>
+  <main><b>aoi</b><h1>${text}</h1>${code?'<strong>'+code+'</strong><p>Введи код только в своём плеере aoi в течение 3 минут. Никому его не отправляй.</p>':''}</main></html>`,{status,headers:{...base,'Content-Type':'text/html; charset=utf-8'}})
+}
+const stmt=(db,query,...args)=>db.prepare(query).bind(...args)
+async function body(req,limit=2048){
+  if(!req.headers.get('Content-Type')?.startsWith('application/json') || Number(req.headers.get('Content-Length'))>limit)return null
+  const reader=req.body?.getReader()
+  if(!reader)return null
+  const decoder=new TextDecoder()
+  let s='',size=0
+  while(true){
+    const part=await reader.read()
+    if(part.done)break
+    size+=part.value.byteLength
+    if(size>limit){await reader.cancel();return null}
+    s+=decoder.decode(part.value,{stream:true})
+  }
+  try{return JSON.parse(s+decoder.decode())}catch{return null}
+}
+function valid(p){
+  const key=k=>typeof k==='string'&&/^[smh][0-9a-f]{1,64}$/.test(k)
+  const list=a=>Array.isArray(a)&&a.length<=15000&&a.every(key)
+  return p && Object.keys(p).every(k=>['likes','books','theme','shape'].includes(k))
+    && list(p.likes) && Array.isArray(p.books)&&p.books.length<=200
+    && p.books.every(b=>b&&Object.keys(b).every(k=>['id','name','keys'].includes(k))
+       && typeof b.id==='string' && /^[a-z0-9-]{8,48}$/.test(b.id) && typeof b.name==='string' && b.name.length<=180 && list(b.keys))
+    && new Set(p.books.map(b=>b.id)).size===p.books.length
+    && [p.theme,p.shape].every(k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,24}$/.test(k))
+}
+async function provider(path,opts){
+  const r=await fetch('https://osu.ppy.sh/'+path,{...opts,headers:{Accept:'application/json',...opts.headers},redirect:'error',signal:AbortSignal.timeout(10000)})
+  if(!r.ok)throw Error('osu!')
+  return await r.json()
+}
+async function route(req,env){
+  const url=new URL(req.url),path=url.pathname,method=req.method,db=env.DB
+  const callback=url.origin+'/oauth/callback'
+  if(method==='OPTIONS')return new Response(null,{status:204,headers:base})
+  if(path==='/health')return json({app:'aoi',configured:Boolean(env.OSU_CLIENT_SECRET&&env.OSU_CLIENT_ID),callback})
+  if(path==='/'&&method==='GET')return page('Сервис синхронизации aoi')
+  const ip=req.headers.get('CF-Connecting-IP')
+  const limiter=path.startsWith('/oauth/')||path==='/v1/finish'?env.AUTH_LIMIT:env.API_LIMIT
+  if(ip&&limiter&&!(await limiter.limit({key:ip})).success)return fail(429,'retry')
+  if(path==='/oauth/start'&&method==='GET'){
+    if(!env.OSU_CLIENT_SECRET||!env.OSU_CLIENT_ID)return page('Вход ещё не настроен владельцем aoi', '',503)
+    const challenge=url.searchParams.get('challenge')
+    if(!tokenPattern.test(challenge))return fail(400,'challenge')
+    const state=random(),nonce=random()
+    await stmt(db,'INSERT INTO login(state,challenge,expires) VALUES (?,?,?)',await digest(state+nonce),challenge,now()+600).run()
+    const q=new URLSearchParams({client_id:env.OSU_CLIENT_ID,redirect_uri:callback,response_type:'code',scope:'identify',state})
+    return new Response(null,{status:302,headers:{...base,Location:'https://osu.ppy.sh/oauth/authorize?'+q,
+      'Set-Cookie':'__Host-aoi='+nonce+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=600'}})
+  }
+  if(path==='/oauth/callback'&&method==='GET'){
+    const state=url.searchParams.get('state')
+    const nonce=req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-aoi=([0-9a-f]{64})(?:;|$)/)?.[1]
+    if(!nonce||!tokenPattern.test(state))return page('Начни вход из приложения aoi', '',400)
+    // Claim this state once before contacting the provider. A copied URL cannot sign in.
+    const row=await stmt(db,'UPDATE login SET proof=? WHERE state=? AND expires>? AND proof IS NULL RETURNING challenge', 'pending',await digest(state+nonce),now()).first()
+    if(!row)return page('Ссылка устарела. Начни вход заново.', '',400)
+    const code=url.searchParams.get('code')
+    if(!code)return page('Вход отменён. Можно закрыть вкладку.')
+    try{
+      const payload=new URLSearchParams({client_id:env.OSU_CLIENT_ID,client_secret:env.OSU_CLIENT_SECRET,grant_type:'authorization_code',code,redirect_uri:callback})
+      const auth=await provider('oauth/token',{method:'POST',body:payload,headers:{'Content-Type':'application/x-www-form-urlencoded'}})
+      if(!auth.access_token)throw Error('missing token')
+      const me=await provider('api/v2/me',{headers:{Authorization:'Bearer '+auth.access_token}})
+      if(!Number.isSafeInteger(me.id)||me.id<=0||typeof me.username!=='string')throw Error('identity')
+      const pin=String(crypto.getRandomValues(new Uint32Array(1))[0]%100000000).padStart(8,'0')
+      await stmt(db,'UPDATE login SET proof=?,uid=?,name=?,expires=? WHERE challenge=?',await digest(row.challenge+pin),me.id,me.username.slice(0,64),now()+180,row.challenge).run()
+      return page('Подтверди вход в плеере',pin)
+    }catch{return page('osu! не подтвердил вход. Попробуй ещё раз.', '',502)}
+  }
+  if(path==='/v1/finish'&&method==='POST'){
+    const data=await body(req)
+    if(!tokenPattern.test(data?.verifier)||!/^\d{8}$/.test(data?.pin))return fail(400,'code')
+    const challenge=await digest(data.verifier)
+    const user=await stmt(db,'DELETE FROM login WHERE challenge=? AND proof=? AND expires>? AND tries<5 RETURNING uid,name',challenge,await digest(challenge+data.pin),now()).first()
+    if(!user){
+      await stmt(db,'UPDATE login SET tries=tries+1 WHERE challenge=? AND tries<5',challenge).run()
+      return fail(401,'code')
+    }
+    const token=random()
+    await stmt(db,'INSERT INTO sessions(hash,uid,name,expires) VALUES (?,?,?,?)',await digest(token),user.uid,user.name,now()+30*86400).run()
+    return json({id:user.uid,name:user.name,token})
+  }
+  const token=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1]
+  if(!token)return fail(401,'session')
+  const hash=await digest(token)
+  const user=await stmt(db,'SELECT uid,name FROM sessions WHERE hash=? AND expires>?',hash,now()).first()
+  if(!user)return fail(401,'session')
+  if(path==='/v1/logout'&&method==='POST'){
+    await stmt(db,'DELETE FROM sessions WHERE hash=?',hash).run()
+    return json({ok:true})
+  }
+  if(path!=='/v1/profile')return fail(404,'route')
+  if(method==='DELETE'){
+    await db.batch([stmt(db,'DELETE FROM profiles WHERE uid=?',user.uid),stmt(db,'DELETE FROM sessions WHERE uid=?',user.uid)])
+    return json({ok:true})
+  }
+  if(method==='GET'){
+    const row=await stmt(db,'SELECT revision,payload FROM profiles WHERE uid=?',user.uid).first()
+    return json({id:user.uid,name:user.name,revision:row?.revision||0,profile:row?JSON.parse(row.payload):null})
+  }
+  if(method==='PUT'){
+    const rev=Number(req.headers.get('If-Match')??-1)
+    if(!Number.isSafeInteger(rev)||rev<0)return fail(400,'revision')
+    const p=await body(req,maxBytes)
+    if(!valid(p))return fail(422,'profile')
+    const data=JSON.stringify(p)
+    const result=rev===0?
+      await stmt(db,'INSERT OR IGNORE INTO profiles(uid,revision,payload) VALUES (?,1,?)',user.uid,data).run():
+      await stmt(db,'UPDATE profiles SET payload=?,revision=revision+1 WHERE uid=? AND revision=?',data,user.uid,rev).run()
+    if(result.meta.changes!==1)return fail(409,'conflict')
+    return json({revision:rev+1})
+  }
+  return fail(405,'method')
+}
+export default {
+  async fetch(req,env){try{return await route(req,env)}catch{return fail(503,'unavailable')}},
+  async scheduled(_event,env){
+    await env.DB.batch(['login','sessions'].map(t=>stmt(env.DB,'DELETE FROM '+t+' WHERE expires<=?',now())))
+  }
+}

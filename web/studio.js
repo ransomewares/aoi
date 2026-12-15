@@ -1,0 +1,157 @@
+'use strict';
+const baseSound={speed:100,pitch:0,lock:true,room:0,echo:0,pan:0,width:100,preamp:0,curve:Array(10).fill(0),mode:'Оригинал',eq:'Ровный',on:true};
+const rates={
+ 'Оригинал':[100,true,0,0], 'Speed Up':[125,false,0,0], 'Nightcore':[150,false,0,0],
+ 'Daycore':[75,false,0,0], 'Daybreak':[88,false,17,5], 'Slowed + Reverb':[82,false,32,8],
+ 'Double Time':[150,true,0,0], 'Half Time':[75,true,0,0]
+};
+const curves={
+ 'Ровный':Array(10).fill(0),
+ 'Бас':[6,5,4,1,0,0,0,0,0,0],
+ 'Вокал':[-3,-2,-1,0,2,4,4,2,0,-1],
+ 'Электро':[4,5,2,-1,-2,0,2,3,4,3],
+ 'Рок':[4,3,2,0,-2,-1,2,4,4,3],
+ 'Lo-fi':[-1,2,3,2,1,-1,-2,-4,-8,-11],
+ 'Свой':JSON.parse(store.myCurve||'[0,0,0,0,0,0,0,0,0,0]')
+};
+const freq=[31,62,125,250,500,1000,2000,4000,8000,16000];
+let fx={...baseSound,...JSON.parse(store.audioFX||'{}')};
+let graph,stretch,attempt=0,workletLoading=false,lastShift=0;
+function startAudio(){
+ if(!graph){
+  const c=new AudioContext({latencyHint:'playback'});
+  const src=c.createMediaElementSource(player),dryPitch=c.createGain(),wetPitch=c.createGain(),amp=c.createGain();
+  dryPitch.gain.value=1;wetPitch.gain.value=0;
+  src.connect(dryPitch).connect(amp);wetPitch.connect(amp);
+  let prev=amp;
+  const filters=freq.map((hz,i)=>{
+   const f=c.createBiquadFilter();f.frequency.value=hz;f.type=i===0?'lowshelf':i===9?'highshelf':'peaking';f.Q.value=1.36;prev.connect(f);prev=f;return f
+  });
+  const matrix=c.createGain();matrix.channelCountMode='explicit';matrix.channelCount=2;prev.connect(matrix);
+  const split=c.createChannelSplitter(2),join=c.createChannelMerger(2);matrix.connect(split);
+  const stereo=[0,1,2,3].map(i=>{const gain=c.createGain();split.connect(gain,i>>1);gain.connect(join,0,i%2);return gain});
+  const pan=c.createStereoPanner(),sum=c.createGain();join.connect(pan).connect(sum);
+  const room=c.createConvolver(),wet=c.createGain(),delay=c.createDelay(1),feed=c.createGain(),echo=c.createGain();
+  const ir=c.createBuffer(2,Math.floor(c.sampleRate*2.35),c.sampleRate);
+  for(let i=0;i<2;i++){let buf=ir.getChannelData(i);for(let n=0;n<buf.length;n++)buf[n]=(Math.random()*2-1)*Math.pow(1-n/buf.length,3.8)}
+  room.buffer=ir;pan.connect(room).connect(wet).connect(sum);
+  feed.gain.value=.29;delay.delayTime.value=.285;
+  pan.connect(delay).connect(feed).connect(delay);delay.connect(echo).connect(sum);
+  const limiter=c.createDynamicsCompressor();limiter.threshold.value=-2;limiter.knee.value=1;limiter.ratio.value=18;limiter.attack.value=.003;limiter.release.value=.13;
+  const analyser=c.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.8;
+  sum.connect(limiter).connect(analyser).connect(c.destination);
+  graph={c,src,dryPitch,wetPitch,amp,filters,pan,stereo,wet,echo,analyser,data:new Uint8Array(analyser.frequencyBinCount)};
+  audioSettings();drawSpectrum()
+ }
+ if(graph.c.state==='suspended')graph.c.resume().catch(()=>{});
+}
+function target(param,value){param.setTargetAtTime(value,graph.c.currentTime,.017)}
+async function shift(pitch){
+ const job=++attempt;
+ if(!stretch&&pitch&&!workletLoading){
+  workletLoading=true;
+  try{
+   stretch=await Promise.race([SignalsmithStretch(graph.c,{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit'}),new Promise((_,no)=>setTimeout(()=>no(Error('timeout')),6000))]);
+   graph.src.connect(stretch);stretch.connect(graph.wetPitch);
+   await stretch.start();
+  }catch(e){fx.pitch=0;updateStudio();notify('Не удалось запустить независимую смену тона. Скорость и другие эффекты работают.',true)}
+  finally{workletLoading=false}
+  return shift(fx.on?fx.pitch:0)
+ }
+ if(!stretch)return;
+ if(lastShift!==pitch){
+  await stretch.schedule({active:true,semitones:pitch});
+  lastShift=pitch;
+ }
+ if(job!==attempt)return;
+ target(graph.dryPitch.gain,pitch?0:1);target(graph.wetPitch.gain,pitch?1:0)
+}
+function syncRate(){
+ const f=fx.on?fx:baseSound;
+ player.preservesPitch=f.lock;player.defaultPlaybackRate=f.speed/100;player.playbackRate=f.speed/100;
+ if(current?.bpm>0)$('bpm').textContent=Math.round(current.bpm*f.speed/100)+' BPM';
+}
+function audioSettings(){
+ syncRate();
+ if(!graph)return;
+ const f=fx.on?fx:baseSound,g=graph;
+ g.filters.forEach((v,i)=>target(v.gain,f.curve[i]));
+ target(g.amp.gain,Math.pow(10,f.preamp/20));
+ target(g.wet.gain,f.room/100);target(g.echo.gain,f.echo/100);target(g.pan.pan,f.pan/100);
+ const w=f.width/100;
+ g.stereo.forEach((v,i)=>target(v.gain, (i===0||i===3?1+w:1-w)*.5));
+ shift(f.pitch)
+}
+function drawSpectrum(){
+ const c=$('spectrum'),pen=c.getContext('2d');
+ let last=0;
+ function frame(now){
+  requestAnimationFrame(frame);
+  if(now-last<40||c.hidden||document.hidden)return;
+  last=now;pen.clearRect(0,0,c.width,c.height);if(player.paused)return;
+  const a=graph.data;graph.analyser.getByteFrequencyData(a);
+  pen.fillStyle=getComputedStyle(c).color;
+  for(let n=0;n<27;n++){
+   const k=Math.round(Math.pow(1.254,n)),v=a[k]||0,h=Math.max(2,36*Math.pow(v/250,2));
+   pen.beginPath();pen.roundRect(n*6,(40-h)/2,3.8,h,2);pen.fill()
+  }
+ }
+ requestAnimationFrame(frame)
+}
+function updateStudio(){
+ store.audioFX=JSON.stringify(fx);
+ $('process').checked=fx.on;$('lockTone').checked=fx.lock;
+ for(const id of ['speed','pitch','room','echo','pan','width','preamp']){
+  $(id).value=fx[id];bar(id);
+  const v=fx[id],sign=v>0?'+':'';
+  $(id==='speed'?'rateVal':id+'Val').textContent=id==='speed'?(v/100).toFixed(2)+'×':id==='pitch'?sign+v+' пт':id==='preamp'?sign+v+' дБ':id==='pan'?(v===0?'Центр':(v<0?'Л ':'П ')+Math.abs(v)):(v+'%');
+ }
+ $$('[data-band]').forEach((input,i)=>{
+  input.value=fx.curve[i];input.nextSibling.textContent=(fx.curve[i]>0?'+':'')+fx.curve[i];
+  input.style.setProperty('--pos',(fx.curve[i]+12)/24*100+'%')
+ });
+ $$('[data-preset]').forEach(b=>b.classList.toggle('chosen',fx.mode===b.dataset.preset));
+ $$('[data-curve]').forEach(b=>b.classList.toggle('chosen',fx.eq===b.dataset.curve));
+ const effect=fx.on&&(fx.mode!=='Оригинал'||fx.pitch||fx.pan||fx.width!==100);
+ $('fxLabel').textContent=effect?(fx.mode==='Вручную'||fx.mode==='Оригинал'?(fx.speed/100).toFixed(2)+'×':fx.mode):'Эффекты';
+ $('fx').classList.toggle('enabled',!!effect);
+ $('eq').classList.toggle('enabled',fx.on&&(!!fx.preamp||fx.curve.some(Boolean)));
+ if(!fx.on){$('fxLabel').textContent='Эффекты'}
+ audioSettings()
+}
+for(const [name,v] of Object.entries(rates)){
+ const b=el('button','',name);b.dataset.preset=name;b.append(el('small','',(v[0]/100).toFixed(2)+'×'));
+ b.onclick=()=>{Object.assign(fx,{mode:name,speed:v[0],lock:v[1],room:v[2],echo:v[3],pitch:0,on:true});updateStudio()};
+ $('presets').append(b)
+}
+function setCurve(name){
+ fx.on=true;fx.eq=name;fx.curve=[...curves[name]];fx.preamp=name==='Свой'?Number(store.myPre||0):Math.min(0,-Math.max(...fx.curve)*.65);fx.preamp=Math.round(fx.preamp*2)/2;updateStudio()
+}
+for(const name in curves){
+ const b=el('button','',name);b.dataset.curve=name;b.onclick=()=>setCurve(name);$('eqModes').append(b)
+}
+freq.forEach((hz,i)=>{
+ const block=el('label','band'),input=el('input','fader');
+ input.type='range';input.min=-12;input.max=12;input.step=.5;input.dataset.band=i;input.title=hz+' Гц';
+ block.append(el('span','',hz>=1000?hz/1000+'k':hz),input,el('output'));$('bands').append(block);
+ input.oninput=()=>{fx.on=true;fx.curve[i]=Number(input.value);fx.eq='Вручную';updateStudio()};
+ input.ondblclick=()=>{input.value=0;input.oninput()}
+});
+for(const id of ['speed','pitch','room','pan','echo','width','preamp']){
+ $(id).oninput=()=>{
+  fx.on=true;fx[id]=Number($(id).value);
+  if(id!=='preamp')fx.mode='Вручную';updateStudio()
+ };
+ $(id).ondblclick=()=>{$(id).value=baseSound[id];$(id).oninput()}
+}
+$('lockTone').onchange=()=>{fx.on=true;fx.mode='Вручную';fx.lock=$('lockTone').checked;updateStudio()};
+$('process').onchange=()=>{fx.on=$('process').checked;updateStudio()};
+on('saveEq',()=>{curves.Свой=[...fx.curve];store.myCurve=JSON.stringify(fx.curve);store.myPre=fx.preamp;fx.eq='Свой';updateStudio();notify('Твой эквалайзер сохранён')});
+on('neutral',()=>{fx={...baseSound,curve:Array(10).fill(0)};updateStudio()});
+function studio(eq){
+ $('rack').hidden=eq;$('eqRack').hidden=!eq;
+ $('fxTab').classList.toggle('chosen',!eq);$('eqTab').classList.toggle('chosen',eq);
+ if(!$('effects').open)$('effects').showModal()
+}
+on('fxTab',()=>studio(false));on('eqTab',()=>studio(true));on('fx',()=>studio(false));on('eq',()=>studio(true));
+on('doneFx',()=>$('effects').close());updateStudio();
