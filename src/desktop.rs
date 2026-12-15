@@ -242,10 +242,30 @@ pub async fn open_beatmap(id: u32) -> std::result::Result<(), String> {
         .map_err(|e| e.to_string())?
 }
 
-// Only these two official destinations are available to the update prompt.
+pub fn installed() -> bool {
+    let Ok(key) =
+        winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey(r"Software\aoi\Setup")
+    else {
+        return false;
+    };
+    let Ok(folder): Result<String, _> = key.get_value("Directory") else {
+        return false;
+    };
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    let Ok(target) = Path::new(&folder).join("aoi.exe").canonicalize() else {
+        return false;
+    };
+    exe.canonicalize().is_ok_and(|p| p == target)
+}
+
+// The webview never supplies a URL or an executable path.
 #[tauri::command]
 pub async fn open_update(download: bool) -> std::result::Result<(), String> {
-    let url = if download {
+    let url = if download && installed() {
+        "https://github.com/ransomewares/aoi/releases/latest/download/aoi-setup.exe"
+    } else if download {
         "https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe"
     } else {
         "https://github.com/ransomewares/aoi/releases/latest"

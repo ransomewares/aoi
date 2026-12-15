@@ -115,11 +115,11 @@ function filter(keepScroll=false) {
  $('empty').querySelector('strong').textContent=noFav?tr('Здесь будет избранное'):tr('Ничего не нашлось');
  $('empty').querySelector('p').textContent=noFav?tr('Нажми на сердечко рядом с треком, чтобы добавить его сюда.'):tr('Попробуй другое название или ID карты.');
  if(!keepScroll)scrollEl.scrollTop=0;
- render(true);selection();paintCursor();
+ window.aoiCatalog?.();render(true);selection();paintCursor();
 }
 on('searchAll',()=>{$('all').click();$('query').focus()});
 on('clear',()=>{$('query').value='';$('query').oninput();$('query').focus()});
-$('query').oninput=()=>{$('clear').hidden=!$('query').value;filter()};
+$('query').oninput=e=>{$('clear').hidden=!$('query').value;window.catalogInput?.(!e?.isComposing);filter()};
 for(const id of ['all','faves'])on(id,()=>{
  scope=null;libraryTitle();onlyFav=id==='faves';$('faves').classList.toggle('on',onlyFav);$('all').classList.toggle('on',!onlyFav);filter()
 });
@@ -553,6 +553,7 @@ const connected=window.__TAURI__.event.listen('reply',async e=>{
   case 'next':if(!loading)move(1,true);break;
   case 'compact':document.body.classList.toggle('compact',m.compact);window.dispatchEvent(new Event('aoi-display'));$('mini').title=m.compact?tr('Развернуть (Ctrl M)'):tr('Мини-плеер поверх окон (Ctrl M)');break;
   case 'config':
+   window.dispatchEvent(new CustomEvent('aoi-edition',{detail:!!m.installed}));
    setText('output',m.folder);setText('source',m.root);$('open').title=m.folder;
    $('status').title=m.root+tr(' · Сменить папку');$('auto').hidden=true;if(m.kind)$('sourceKind').textContent=m.kind;break;
   case 'choices':sourceChoices(m);break;

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="$(var.ProductCode)" Name="$(var.Name)" Manufacturer="aoi" Language="1033"
+           Version="$(var.Version)" UpgradeCode="$(var.Upgrade)">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64"/>
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of aoi is already installed."/>
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high"/>
+    <Icon Id="aoi.ico" SourceFile="$(var.Icon)"/>
+    <Property Id="ARPPRODUCTICON" Value="aoi.ico"/>
+    <Property Id="ARPNOMODIFY" Value="1"/>
+    <Property Id="ARPNOREPAIR" Value="1"/>
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/ransomewares/aoi"/>
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable"/>
+    <Property Id="MSIDISABLERMRESTART" Value="1"/>
+    <Property Id="INSTALLDIR" Secure="yes">
+      <RegistrySearch Id="Previous" Root="HKCU" Key="Software\$(var.Name)\Setup" Name="Directory" Type="raw" Win64="yes"/>
+    </Property>
+    <Property Id="DESKTOPICON" Secure="yes"/>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="UserPrograms" Name="Programs">
+          <Directory Id="INSTALLDIR" Name="$(var.Name)">
+            <Component Id="Player" Guid="$(var.PlayerCode)" Win64="yes">
+              <File Id="Exe" Source="$(var.Player)" Name="aoi.exe" KeyPath="yes" Checksum="yes"/>
+              <RemoveFolder Id="RemoveEmptyDir" On="uninstall"/>
+            </Component>
+            <Component Id="Settings" Guid="$(var.SettingsCode)" Win64="yes">
+              <RegistryValue Root="HKCU" Key="Software\$(var.Name)\Setup" Name="Directory" Value="[INSTALLDIR]" Type="string" KeyPath="yes"/>
+              <RegistryValue Root="HKCU" Key="Software\$(var.Name)\Setup" Name="Desktop" Value="[DESKTOPICON]" Type="string"/>
+              <RegistryValue Root="HKCU" Key="Software\$(var.Name)\Setup" Name="Product" Value="[ProductCode]" Type="string"/>
+              <RegistryValue Root="HKCU" Key="Software\$(var.Name)\Setup" Name="Version" Value="[ProductVersion]" Type="string"/>
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Component Id="Start" Guid="$(var.StartCode)" Win64="yes">
+          <Shortcut Id="StartLink" Name="$(var.Name)" Target="[#Exe]" WorkingDirectory="INSTALLDIR" Icon="aoi.ico"/>
+          <RegistryValue Root="HKCU" Key="Software\$(var.Name)\Setup" Name="MenuLink" Type="integer" Value="1" KeyPath="yes"/>
+        </Component>
+      </Directory>
+      <Directory Id="DesktopFolder">
+        <Component Id="Desktop" Guid="$(var.DesktopCode)" Win64="yes">
+          <Condition>DESKTOPICON="1"</Condition>
+          <Shortcut Id="DesktopLink" Name="$(var.Name)" Target="[#Exe]" WorkingDirectory="INSTALLDIR" Icon="aoi.ico"/>
+          <RegistryValue Root="HKCU" Key="Software\$(var.Name)\Setup" Name="DesktopLink" Type="integer" Value="1" KeyPath="yes"/>
+        </Component>
+      </Directory>
+    </Directory>
+    <Feature Id="Aoi" Title="aoi" Level="1">
+      <ComponentRef Id="Player"/><ComponentRef Id="Settings"/>
+      <ComponentRef Id="Start"/><ComponentRef Id="Desktop"/>
+    </Feature>
+  </Product>
+</Wix>

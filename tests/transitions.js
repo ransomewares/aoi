@@ -57,9 +57,11 @@
   check(current===c&&up[0]===b,'Ignored sleep timer');
   player.currentTime=0;playNow();await wait(()=>player.currentTime>.3);
   repeat=2;player.currentTime=player.duration-1.4;
-  await wait(()=>player.currentTime<1&&!player.paused);
+  // With silence trimming enabled the repeat starts at the first audible frame.
+  await wait(()=>Math.abs(player.currentTime-(waveCache.get(c.key)?.start||0))<1&&!player.paused);
+  await log(['repeat-start',waveCache.get(c.key)?.start||0,player.currentTime]);
   check(current===c&&up[0]===b,'Ignored single repeat');
-  repeat=0;markLoop(1,'a');markLoop(2,'b');await sleep(1300);
+  repeat=0;player.currentTime=1;markLoop(1,'a');markLoop(2,'b');await sleep(1300);
   check(current===c&&player.currentTime<2.1,'Loop interrupted');
   resetLoop();
   blend(0);option('trim',false);option('normalize',false);

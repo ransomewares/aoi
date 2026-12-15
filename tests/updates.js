@@ -38,7 +38,15 @@
   check(dialog.open&&$('updateError').hidden,'Release notes');
   dialog.close();$('prefs').close();badge.click();check(dialog.open,'Badge does not open prompt');
   $('releaseDownload').click();await wait(()=>!dialog.open);
-  check(checks===10&&!player.paused&&current===song&&player.currentTime>=before,'Interrupted song');
+  $('prefs').showModal();
+  window.dispatchEvent(new CustomEvent('aoi-edition',{detail:true}));
+  button.click();await wait(()=>!button.disabled);
+  check(!dialog.open&&badge.hidden,'Missing installer should not be offered');
+  release.assets.push({...asset,name:'aoi-setup.exe'});
+  button.click();await wait(()=>dialog.open);
+  check(/setup|установщик/i.test($('releaseDownload').textContent),'Incorrect edition');
+  $('releaseDownload').click();await wait(()=>!dialog.open);$('prefs').close();
+  check(checks===12&&!player.paused&&current===song&&player.currentTime>=before,'Interrupted song');
   restore();await log(['updates-pass',installed,checks],true)
  }catch(e){restore();await log(['failed',String(e),e.stack?.slice(0,200)],true)}
 })();

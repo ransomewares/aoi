@@ -19,6 +19,7 @@ function scheduleTimes(){
  },320)
 }
 function initLibrary(db){
+ window.catalogInput?.(false);
  if(previousRoot!==root)waveCache.clear();
  byKey=new Map(rows.map(t=>[t.key,t]));window.aoiLibrary?.();
  sets=db.collections.map(c=>({name:c.name,game:true,keys:c.ids.map(i=>rows[i]?.key).filter(Boolean)}));
@@ -327,14 +328,8 @@ async function artReady(blob,rev){
  label.drawImage(source,(sw-d)/2,(sh-d)/2,d,d,0,0,pic.width,pic.height);
  bitmap?.close();
  if($('immersion').open)paintLabel();
- accentAuto=themes.auto[1];
- const a=ctx.getImageData(0,0,32,24).data;let best=0;
- for(let i=0;i<a.length;i+=4){
-  const rgb=[a[i],a[i+1],a[i+2]],max=Math.max(...rgb),min=Math.min(...rgb),score=(max-min)*(.55+max/520);
-  if(score<=best)continue;best=score;
-  const amount=Math.max(.35,Math.min(.62,(155-min)/235));
-  accentAuto='rgb('+rgb.map(v=>Math.round(v+(255-v)*amount)).join(',')+')'
- }
+ const a=ctx.getImageData(0,0,32,24).data;
+ accentAuto=lightPalette(a,themes.auto[1]);
  ambientArt(a,accentAuto);
  if(store.theme==='auto')themeApply();
  const meta=navigator.mediaSession?.metadata;

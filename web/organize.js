@@ -46,6 +46,7 @@ function openMap(t){
 }
 function fullLibrary(query){
  setStage(false);if(multi)chooseMode(false);
+ window.catalogInput?.(false);
  $('query').value=query;$('clear').hidden=!query;$('all').click()
 }
 function songsBy(t){

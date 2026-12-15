@@ -1,15 +1,7 @@
 'use strict';
 // A pair of inexpensive colour washes. No full-size copy of the active artwork.
 function paintRoom(tint,accent){
- const room=$('roomLight'),next=room.querySelector(':not(.lit)');
- if(tint){
-  next.style.backgroundImage='radial-gradient(ellipse 66% 100% at 63% 0,'+tint+',transparent 87%),radial-gradient(ellipse 52% 81% at 16% 2%,'+accent+',transparent 90%)';
-  $('immersion').style.setProperty('--wax',accent);
-  $('immersion').style.setProperty('--sleeveTint',tint)
- }else{
-  $('immersion').style.removeProperty('--wax');$('immersion').style.removeProperty('--sleeveTint')
- }
- for(const layer of room.children)layer.classList.toggle('lit',!!tint&&layer===next)
+ lightRoom(tint,accent)
 }
 function paintLabel(){
  const ctx=$('cinemaLabel').getContext('2d');

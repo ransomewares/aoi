@@ -1,0 +1,118 @@
+/* A single set of optical layers for the entire player. */
+#roomLight{bottom:0}
+#roomLight .lit{opacity:.17}
+.light #roomLight .lit{opacity:.17}
+body:not(.compact) #right{
+ --sunrise:var(--aurora,var(--pink));
+ --auroraEnd:var(--afterglow,var(--pink))
+}
+#right #haze{
+ background:radial-gradient(ellipse 75% 100% at 0% 50%,color-mix(in srgb,var(--sunrise) 23%,transparent),transparent),
+ radial-gradient(ellipse 100% 88% at 102% 90%,color-mix(in srgb,var(--auroraEnd) 22%,transparent),transparent)
+}
+.light #right #haze{opacity:.7}
+#haze .contours{position:absolute;inset:auto -3% -1% -3%;height:48%;opacity:.44;pointer-events:none}
+#haze .contours svg{position:absolute;width:60%;height:100%;fill:none;stroke-width:1.05;mask-image:linear-gradient(90deg,black 0%,transparent 74%)}
+#haze .contours .dawn{stroke:var(--pink)}
+#haze .contours .dusk{stroke:var(--gloss,var(--pink))}
+#haze .contours path:nth-child(even){display:none}
+#haze .contours .dawn{transform:translateY(-3%)}
+#haze .contours .dusk{transform:translateY(4%)}
+.compact .contours{display:none}
+#right #controls .buttons{position:relative;isolation:isolate}
+#controls .gleam{position:absolute;width:12px;height:12px;left:calc(50% + 24px);top:-5px;pointer-events:none;opacity:0}
+#right:has(#haze:not([hidden])) #play{
+ position:relative;
+ background:linear-gradient(138deg,color-mix(in srgb,var(--pink) 72%,white),var(--pink) 42%,color-mix(in srgb,var(--pink) 56%,var(--gloss,var(--pink))));
+ box-shadow:inset 0 1px 0 #ffffff66,inset 0 -3px 7px #0000000a,0 6px 26px -4px color-mix(in srgb,var(--pink) 33%,transparent)
+}
+.light #right:has(#haze:not([hidden])) #play{background:var(--pink)}
+#right #play:before{content:'';position:absolute;inset:-5px;border-radius:50%;border:1px solid var(--line);pointer-events:none}
+#right #play{position:relative}
+#right .buttons #play:hover{transform:scale(1.055)}
+#right .buttons #play:active{transform:scale(.94)}
+:is(.compact,.software) #right #play:before{display:none}
+#right #panel .tools button{border-radius:16px;background:var(--veil);border:1px solid var(--thin);box-shadow:inset 0 1px #ffffff08}
+#right #panel .tools #saveOpen{background:var(--wash);color:var(--pink);border-color:color-mix(in srgb,var(--pink) 17%,transparent)}
+#right #panel .tools button:hover{background:var(--hover);border-color:var(--line)}
+#right .cap .overline{font-size:10px;font-weight:720}
+#right #tags .tag{border:1px solid var(--thin);border-radius:7px}
+#right #like.liked{box-shadow:inset 0 0 0 1px #ff7ca629}
+#left #list .track.current{
+ background:linear-gradient(110deg,color-mix(in srgb,var(--pink) 17%,transparent),var(--veil));
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pink) 18%,transparent)
+}
+#left #list .track.current .thumb{box-shadow:0 0 0 1px var(--line),0 0 18px var(--wash)}
+#left .search{border-radius:16px}
+#left .search:focus-within{box-shadow:0 0 0 3px var(--wash);border-color:var(--line)}
+#left .filters .chip:after{border-radius:8px}
+#switchView{border-radius:22px}
+header #switchView:before{border-radius:18px;background:var(--hover);box-shadow:inset 0 0 0 1px var(--thin)}
+#switchView .active svg{color:var(--pink)}
+/* In the wide player, let the artwork reach the edge of the stage. */
+[data-shape=wide] .stage:not(.compact) main{padding:clamp(4px,1vh,14px) clamp(13px,1.65vw,32px) clamp(12px,2.55vh,30px);max-width:1840px}
+[data-shape=wide] .stage:not(.compact) #right{border:0;border-radius:26px;background:var(--base);box-shadow:0 0 0 1px var(--thin),0 12px 30px -23px #0007;overflow:hidden}
+[data-shape=wide] .stage:not(.compact) #panel{
+ max-width:none;--side:50%;--padX:clamp(28px,4vw,86px);--padY:clamp(20px,3.8vh,56px);
+ column-gap:3.9%;row-gap:clamp(9px,1.9vh,22px)
+}
+[data-shape=wide] .stage:not(.compact) #panel #artBox{
+ height:calc(111% + var(--padY));width:calc(124% + var(--padX));mask-image:linear-gradient(to bottom,#000e,#000 20%,#000 61%,transparent 100%);
+}
+[data-shape=wide] .stage:not(.compact) #panel #artBox :is(#image,.leaving,#noBg){
+ mask-image:linear-gradient(90deg,#000 0%,#000 44%,#000e 56%,#0005 74%,transparent 88%);
+ object-position:55% 40%
+}
+[data-shape=wide] .stage:not(.compact) #artBox #dimensions,[data-shape=wide] .stage:not(.compact) #artBox #variants{bottom:25%}
+[data-shape=wide] .stage:not(.compact) #panel #artBox #expand{top:12%}
+[data-shape=wide] .stage:not(.compact) #right #haze{border-radius:0}
+[data-shape=wide] .stage:not(.compact) #right #haze .bloom{mask-image:radial-gradient(ellipse at 38% 30%,#000,transparent 71%)}
+[data-shape=wide] .stage:not(.compact) #right #following{border:0;padding:clamp(6px,1.55vh,20px) clamp(12px,1.4vw,22px);background:var(--veil);border-radius:21px;box-shadow:inset 0 0 0 1px var(--thin)}
+[data-shape=wide] .stage:not(.compact) #panel #transport{margin-top:5px}
+[data-shape=wide] .stage:not(.compact) #panel #title{font-weight:770;letter-spacing:-.043em;font-size:clamp(28px,min(3.63vw,5.55vh),60px)}
+[data-shape=wide] .stage:not(.compact) #panel #artist{color:var(--soft);font-weight:500}
+[data-shape=wide] .stage:not(.compact) #panel #controls{margin-top:3px}
+[data-shape=wide] .stage:not(.compact) #panel .cap .overline{gap:9px;letter-spacing:.17em}
+.stage #haze .contours{bottom:1%;height:47%;opacity:.43}
+.stage:not(.compact) #panel .tools button{height:clamp(35px,5.2vh,49px)}
+.stage #right #coming{counter-reset:position}
+.stage #right #coming .item{counter-increment:position}
+.stage #right #coming .item:before{content:counter(position,decimal-leading-zero);font-size:11px;letter-spacing:.05em;color:var(--dim);font-variant-numeric:tabular-nums}
+.stage #right #coming .item:first-child:before{color:var(--pink)}
+@media(max-height:705px){
+ [data-shape=wide] .stage:not(.compact) #panel{--padY:12px;row-gap:8px}
+ [data-shape=wide] .stage:not(.compact) #panel #following{padding-block:5px}
+}
+@media(max-width:980px){.stage #right #coming .item:before{display:none}}
+@media(prefers-reduced-motion:no-preference){
+ :root:not(.still,.software) .playing #right #play+.gleam{animation:glint .7s ease both}
+ :root:not(.still,.software) #right .buttons #play{transition:transform .28s var(--ease)}
+ :root:not(.still,.software) #right #play:hover:before{transform:scale(1.055)}
+ :root:not(.still,.software) #right #play:before{transition:transform .3s var(--ease)}
+}
+@keyframes glint{0%{opacity:0;transform:scale(.35) rotate(-30deg)}42%{opacity:1}100%{opacity:0;transform:translate(5px,-6px) scale(1.3) rotate(45deg)}}
+
+/* Search suggestions are independent of locally playable tracks. */
+#catalog{padding:14px 8px 18px}
+#catalog>.row{font-size:14px;letter-spacing:-.1px;gap:8px;border-top:1px solid var(--thin);padding:16px 0 10px}
+#catalog .catalogStar{font-size:17px;color:var(--pink)}
+.catalogSource{color:var(--pink);font-size:12px;padding:3px 10px 4px;background:var(--wash);border-radius:18px;font-weight:750}
+#catalogCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.mapResult{height:72px;background:var(--veil);border-radius:15px;box-shadow:inset 0 0 0 1px var(--thin);padding:8px 10px 8px 8px;gap:11px;text-align:left;overflow:hidden}
+#catalog .mapResult:hover{background:var(--wash);box-shadow:inset 0 0 0 1px var(--line);color:var(--fg)}
+.mapResult .mapImage{position:relative;width:65px;height:100%;display:grid;place-items:center;overflow:hidden;border-radius:10px;background:var(--wash);color:var(--pink)}
+.mapImage img{position:absolute;width:100%;height:100%;object-fit:cover}
+.mapResult strong,.mapResult small{display:block}
+.mapResult strong{font-size:14px;letter-spacing:-.2px;font-weight:680}
+.mapResult small{color:var(--muted);font-size:12px;font-weight:510;margin-top:3px}
+.mapResult>svg.i{height:15px;width:15px;color:var(--muted)}
+.mapResult:hover>svg.i{color:var(--pink)}
+#catalogStatus{color:var(--muted);font-size:13px;font-weight:560}
+#catalogStatus .plain{color:var(--pink);margin-left:8px}
+#catalogStatus:empty{display:none}
+@media(max-width:1120px){#catalogCards{grid-template-columns:1fr}.mapResult{height:66px}}
+@media(prefers-reduced-motion:no-preference){
+ :root:not(.still,.software) .mapResult{animation:appear .24s var(--ease) backwards}
+ :root:not(.still,.software) .mapResult:nth-child(n+3){animation-delay:.045s}
+ :root:not(.still,.software) .mapResult:nth-child(n+5){animation-delay:.09s}
+}

@@ -140,7 +140,7 @@ function paintWave(){
  cx.setTransform(scale,0,0,scale,0,0);cx.clearRect(0,0,w,h);
  const x=Math.round(Number($('seek').value)*w/1000);
  cx.globalAlpha=.27;cx.fillStyle=style.color;cx.fill(waveShape.path);
- cx.globalAlpha=1;cx.fillStyle=style.getPropertyValue('--pink').trim();
+ cx.globalAlpha=1;cx.fillStyle=waveTint(waveShape,cx,style,w);
  cx.save();cx.beginPath();cx.rect(0,0,x,h);cx.clip();cx.fill(waveShape.path);cx.restore();
  cx.beginPath();cx.roundRect(Math.max(0,Math.min(w-2,x-1)),0,2,h,1);cx.fill()
 }

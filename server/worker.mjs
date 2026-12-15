@@ -63,6 +63,34 @@ async function provider(path,opts){
   if(!r.ok)throw new ProviderError(r.status)
   return await r.json()
 }
+// Only the application token is cached. Queries stay out of request URLs and D1.
+let catalogToken
+async function catalog(req,clientId,clientSecret){
+  if(!(Number(req.headers.get('Content-Length'))>0&&Number(req.headers.get('Content-Length'))<=640))return fail(400,'size')
+  const q=(await req.text()).trim()
+  if(q.length<2||q.length>120||!/[\p{L}\p{N}]/u.test(q)||/[\x00-\x1f\\]|:\/\//.test(q))return fail(400,'query')
+  for(let n=0;n<2;n++){
+    if(!catalogToken||catalogToken.until<=now()){
+      const body=new URLSearchParams({client_id:clientId,client_secret:clientSecret,grant_type:'client_credentials',scope:'public'})
+      const auth=await provider('oauth/token',{method:'POST',body,headers:{'Content-Type':'application/x-www-form-urlencoded'}})
+      if(!auth.access_token)return fail(503,'unavailable')
+      catalogToken={value:auth.access_token,until:now()+Math.max(0,Number(auth.expires_in||600)-90)}
+    }
+    const token=catalogToken
+    try{
+      const params=new URLSearchParams({q,s:'any',sort:'relevance_desc',nsfw:'false'})
+      const data=await provider('api/v2/beatmapsets/search?'+params,{headers:{Authorization:'Bearer '+token.value}})
+      const maps=data.beatmapsets.filter(m=>Number.isSafeInteger(m.id)&&m.id>0&&!m.nsfw&&m.title&&m.artist)
+        .slice(0,30).map(({id,title,artist,creator})=>({id,title,artist,creator}))
+      return json({maps})
+    }catch(error){
+      if(error.status===429)return fail(429,'retry')
+      if(error.status!==401)return fail(503,'unavailable')
+      if(catalogToken===token)catalogToken=null
+    }
+  }
+  return fail(503,'unavailable')
+}
 async function route(req,env){
   const url=new URL(req.url),path=url.pathname,method=req.method,db=env.DB
   const callback=url.origin+'/oauth/callback'
@@ -78,7 +106,8 @@ async function route(req,env){
   if(path==='/'&&method==='GET')return page('Сервис синхронизации aoi','aoi sync service')
   const ip=req.headers.get('CF-Connecting-IP')
   const limiter=path.startsWith('/oauth/')||path==='/v1/finish'?env.AUTH_LIMIT:env.API_LIMIT
-  if(ip&&limiter&&!(await limiter.limit({key:ip})).success)return fail(429,'retry')
+  if(ip&&limiter&&!(await limiter.limit({key:path==='/v1/catalog'?'catalog:'+ip:ip})).success)return fail(429,'retry')
+  if(path==='/v1/catalog'&&method==='POST')return configured?catalog(req,clientId,clientSecret):fail(503,'unavailable')
   if(path==='/oauth/start'&&method==='GET'){
     if(!configured)return page('Вход ещё не настроен владельцем aoi','Sign-in is not configured for aoi yet','',503)
     const challenge=url.searchParams.get('challenge')

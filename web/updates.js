@@ -12,7 +12,28 @@
   for(let i=0;i<3;i++)if(a[i]!==b[i])return a[i]>b[i];
   return false
  }
+ let installed=false;
+ window.addEventListener('aoi-edition',e=>{
+  if(installed===e.detail)return;
+  installed=e.detail;readCache();render();schedule()
+ });
+ function readCache(){
+  available='';nextCheck=0;
+  try{
+   const saved=JSON.parse(localStorage.aoiRelease||'null');
+   if(saved&&!!saved.installed===installed&&valid(saved.version)&&saved.nextCheck>Date.now()&&saved.nextCheck<=Date.now()+interval){
+    nextCheck=saved.nextCheck;if(newer(saved.version))available=saved.version
+   }
+  }catch{}
+ }
  function render(){
+  if(installed){
+   $('releaseDownload').lastChild.textContent=language==='en'?'Download setup':'Скачать установщик';
+   dialog.querySelector('p').textContent=language==='en'?'Download the new setup, quit aoi and run it. Your folder, playlists and settings will be preserved.':'Скачай установщик, закрой aoi и запусти обновление. Папка, плейлисты и настройки сохранятся.'
+  }else{
+   $('releaseDownload').lastChild.textContent=language==='en'?'Download aoi.exe':'Скачать aoi.exe';
+   dialog.querySelector('p').textContent=tr('Скачай новую версию с GitHub. Когда закончишь слушать, закрой плеер и замени старый aoi.exe новым. Настройки и плейлисты сохранятся.')
+  }
   const label=language==='en'?'Update':'Обновить';
   badge.hidden=!available;
   badge.querySelector('span').textContent=label;
@@ -43,13 +64,13 @@
    const release=await response.json(),tag=release.tag_name;
    if(release.draft!==false||release.prerelease!==false||typeof tag!=='string'||
       !tag.startsWith('v')||!valid(tag.slice(1))||!Array.isArray(release.assets)||
-      !release.assets.some(a=>a.name==='aoi.exe'&&a.state==='uploaded'&&a.size>0))
+      !release.assets.some(a=>a.name===(installed?'aoi-setup.exe':'aoi.exe')&&a.state==='uploaded'&&a.size>0))
     throw Error('Incomplete release');
    const version=tag.slice(1);
    available=newer(version)?version:'';
    if(!available&&dialog.open)dialog.close();
    nextCheck=Date.now()+interval;
-   try{localStorage.aoiRelease=JSON.stringify({version,nextCheck})}catch{}
+   try{localStorage.aoiRelease=JSON.stringify({version,nextCheck,installed})}catch{}
    if(manual&&!available)status='Версия актуальна'
   }catch{
    nextCheck=Date.now()+retry;
@@ -77,13 +98,7 @@
    $('updateError').hidden=false
   }finally{target.disabled=false}
  }
- try{
-  const saved=JSON.parse(localStorage.aoiRelease||'null');
-  if(saved&&valid(saved.version)&&saved.nextCheck>Date.now()&&saved.nextCheck<=Date.now()+interval){
-   nextCheck=saved.nextCheck;
-   if(newer(saved.version))available=saved.version
-  }
- }catch{}
+ readCache();
  badge.onclick=show;
  check.onclick=()=>available?show():checkRelease(true);
  $('releaseDownload').onclick=()=>open(true);

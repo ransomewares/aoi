@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe"><img src="docs/images/get-en.png" height="46" alt="Download aoi for Windows x64"></a>
+  <a href="https://github.com/ransomewares/aoi/releases/latest/download/aoi-setup.exe"><img src="docs/images/get-en.png" height="46" alt="Download aoi for Windows x64"></a>
   &nbsp;
   <a href="https://github.com/ransomewares/aoi/releases/latest"><img src="docs/images/updates-en.png" height="46" alt="Latest release notes"></a>
 </p>
@@ -16,19 +16,25 @@
 
 ![The aoi library with a panoramic cover, beatmap search and waveform seeking](docs/images/library-en.png)
 
+## aoi 4.1 · Sound and light
+
+[**Install aoi**](https://github.com/ransomewares/aoi/releases/latest/download/aoi-setup.exe) &nbsp; · &nbsp; [**Get the portable aoi.exe**](https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe)
+
+![Pick a folder and a desktop shortcut in aoi setup](docs/images/setup-en.png)
+
 ## First listen
 
-> **Updating from a previous version?** [Download the latest aoi.exe](https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe), close the player and replace the old file. Starting with 3.2.2, aoi checks GitHub Releases every six hours and shows **Update** when a newer build is available. You can also check manually in **Settings**.
-
-1. Download [**aoi.exe** for Windows x64](https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe) and run it. The player runs without an installer and uses Microsoft Edge WebView2.
+1. Run **aoi-setup.exe** and choose a folder, or open **aoi.exe** directly for the portable version. The player uses Microsoft Edge WebView2.
 2. Choose a detected library or browse to your own. For **lazer**, select the storage folder with `client.realm` and `files`. For **stable**, select the game folder or `Songs`.
 3. Press <kbd>Ctrl</kbd> + <kbd>K</kbd> to search by title, artist, mapper or beatmap ID. Your osu! collections appear under **Collections**.
+
+With fewer than four local matches, aoi suggests up to eight other beatmapsets from osu!. Select a suggestion to open its page in your browser. To keep all search text on your computer, turn off **Settings → General → Suggestions from osu!**.
 
 > Just installed new maps? aoi watches your library for changes. Press <kbd>F5</kbd> for an immediate refresh.
 
 ## From beatmap art to vinyl
 
-**aoi 4.0** can open with your favorite beatmap background. Choose **Appearance → Intro → Track art** or pick an image from your computer. Watch the scan progress as your library loads. Click the preview to see the intro in full.
+aoi can open with your favorite beatmap background. Choose **Appearance → Intro → Track art** or pick an image from your computer. Watch the scan progress as your library loads. Click the preview to see the intro in full.
 
 ![The rose intro with library scan progress](docs/images/intro-en.png)
 

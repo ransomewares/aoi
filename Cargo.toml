@@ -1,6 +1,6 @@
 [package]
 name = "aoi"
-version = "4.0.0"
+version = "4.1.0"
 edition = "2021"
 build = "build.rs"
 [build-dependencies]
@@ -12,6 +12,7 @@ tokio = { version = "1", features = ["sync","net","time","io-util"] }
 base64 = "0.23"
 webview2-com = "0.39"
 windows-core = "0.62"
+winreg = "0.56"
 tempfile = "3"
 rfd = "0.15"
 serde = { version = "1", features = ["derive"] }

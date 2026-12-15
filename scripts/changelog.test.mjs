@@ -18,6 +18,9 @@ test('Only the tagged section is included in release notes', () => {
   assert.match(text, /releases\/download\/v1\.0\.0\/aoi\.exe/);
   assert.match(text, /releases\/latest\)/);
   assert.doesNotMatch(text, /В работе|Старое изменение/);
+  assert.doesNotMatch(text, /aoi-setup/);
+  const next = notes(released.replaceAll('1.0.0', '4.1.0'), 'v4.1.0', '4.1.0');
+  assert.match(next, /releases\/download\/v4\.1\.0\/aoi-setup\.exe/);
 });
 test('Ambiguous, missing, empty or mismatched release entries fail', () => {
   assert.throws(() => notes(released + released, 'v1.0.0', '1.0.0'));

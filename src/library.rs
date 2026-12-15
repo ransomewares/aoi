@@ -199,7 +199,7 @@ impl Library {
             .unwrap_or_else(default_lazer);
         reply(
             app,
-            json!({"type":"config","folder":cfg.folder,"root":root,"kind":idx.as_ref().map(|x|&x.source.kind)}),
+            json!({"type":"config","folder":cfg.folder,"root":root,"installed":desktop::installed(),"kind":idx.as_ref().map(|x|&x.source.kind)}),
         );
     }
     fn persist(&self, app: &AppHandle) -> Result<()> {

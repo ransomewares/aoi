@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' http://beats.localhost https://a.ppy.sh https://osu.ppy.sh/images/layout/ blob: data:; media-src 'self' http://beats.localhost; connect-src 'self' https://api.github.com/repos/ransomewares/aoi/releases/latest https://*.workers.dev http://beats.localhost http://ipc.localhost ipc: blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' https://assets.ppy.sh http://beats.localhost https://a.ppy.sh https://osu.ppy.sh/images/layout/ blob: data:; media-src 'self' http://beats.localhost; connect-src 'self' https://api.github.com/repos/ransomewares/aoi/releases/latest https://*.workers.dev http://beats.localhost http://ipc.localhost ipc: blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>aoi</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css"><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="panorama.css"><link rel="stylesheet" href="updates.css"><link rel="stylesheet" href="listening.css"><link rel="stylesheet" href="playback.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="launch.css"><link rel="stylesheet" href="scene.css">
-<script defer src="stretch.js"></script><script defer src="locale.js"></script><script defer src="search.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="marks.js"></script><script defer src="sequence.js"></script><script defer src="player.js"></script><script defer src="window.js"></script><script defer src="sync.js"></script><script defer src="cloud.js"></script><script defer src="connect.js"></script><script defer src="transitions.js"></script><script defer src="design.js"></script><script defer src="updates.js"></script><script defer src="listening.js"></script><script defer src="cards.js"></script><script defer src="journal.js"></script><script defer src="wrapped.js"></script><script defer src="organize.js"></script><script defer src="launch.js"></script><script defer src="scene.js"></script></head>
+<link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css"><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="panorama.css"><link rel="stylesheet" href="updates.css"><link rel="stylesheet" href="listening.css"><link rel="stylesheet" href="playback.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="launch.css"><link rel="stylesheet" href="scene.css"><link rel="stylesheet" href="light.css">
+<script defer src="stretch.js"></script><script defer src="locale.js"></script><script defer src="search.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="marks.js"></script><script defer src="sequence.js"></script><script defer src="player.js"></script><script defer src="window.js"></script><script defer src="sync.js"></script><script defer src="cloud.js"></script><script defer src="connect.js"></script><script defer src="transitions.js"></script><script defer src="design.js"></script><script defer src="updates.js"></script><script defer src="listening.js"></script><script defer src="cards.js"></script><script defer src="journal.js"></script><script defer src="wrapped.js"></script><script defer src="organize.js"></script><script defer src="launch.js"></script><script defer src="scene.js"></script><script defer src="catalog.js"></script><script defer src="light.js"></script></head>
 <body class="boot">
 <div id="roomLight" aria-hidden="true"><div></div><div></div></div>
 <header data-tauri-drag-region>
@@ -40,7 +40,12 @@
    <button id="listMany" class="plain" data-icon="plus" title="Добавить выбранные в плейлист">В плейлист</button><div class="drop"><button id="downloadMany" class="mini" data-icon="download">Скачать<span data-icon="down"></span></button>
    <div id="batchMenu" class="menu" hidden><button data-mode="mp3">Только MP3</button><button data-mode="bg">Только фоны</button><button data-mode="both">MP3 и фоны</button></div></div>
   </div>
-  <div id="scroll" tabindex="0" role="listbox" aria-label="Треки"><div id="list"></div></div>
+  <div id="scroll" tabindex="0" role="listbox" aria-label="Треки"><div id="list"></div>
+   <section id="catalog" hidden aria-labelledby="catalogTitle">
+    <div class="row"><span class="catalogStar" aria-hidden="true">✦</span><strong id="catalogTitle" class="el grow">Возможно, ты искал</strong><span class="catalogSource">osu!</span></div>
+    <div id="catalogCards"></div><p id="catalogStatus" role="status"></p>
+   </section>
+  </div>
   <div class="empty" id="empty" hidden><span data-icon="search"></span><strong></strong><p></p><button class="plain" id="searchAll" hidden>Искать во всей медиатеке</button></div>
  </section>
  <section id="right">
@@ -206,6 +211,7 @@
 <label class="setting">Автоматически играть следующий трек<input type="checkbox" id="autonext"></label>
 <label class="setting">При сворачивании скрывать окно в трей<input type="checkbox" id="tray"></label>
 <label class="setting">Плавные анимации<input type="checkbox" id="animateUI"></label>
+<label class="setting"><span>Подсказки с osu!<small>Если совпадений мало, отправлять текст поиска через сервер aoi в osu!</small></span><input type="checkbox" id="onlineSearch"></label>
 <label class="setting"><span>Аппаратное ускорение<small>После перезапуска · плавнее анимации, выше расход памяти</small></span><input type="checkbox" id="hardware" disabled></label></section>
  <section id="soundPage" hidden>
   <label class="setting"><span>Умное перемешивание<small>Реже повторять исполнителей и недавние треки</small></span><input type="checkbox" id="smart"></label>
@@ -233,7 +239,7 @@
  <div class="path row"><span class="grow" id="source"></span><button class="plain" id="changeSource">Изменить</button></div>
  <div class="row"><p id="sourceInfo" class="grow"></p><button id="auto" class="plain">Выбрать другую</button></div>
  </section>
- <div class="footnote row"><span id="appVersion">aoi 4.0.0</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
+ <div class="footnote row"><span id="appVersion">aoi 4.1.0</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
 </dialog>
 <dialog id="wrapped" aria-labelledby="wrappedHeading">
  <div class="row bar"><h2 class="grow" id="wrappedHeading">aoi Wrapped</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>

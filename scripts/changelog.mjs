@@ -27,6 +27,8 @@ export function notes(text, tag, projectVersion, repository = 'ransomewares/aoi'
   if (!/^v\d+\.\d+\.\d+$/.test(tag) || tag !== 'v' + projectVersion)
     throw Error('Тег релиза и версия приложения должны совпадать.');
   const version = tag.slice(1);
+  const [major, minor] = version.split('.').map(Number);
+  const setup = major > 4 || (major === 4 && minor >= 1);
   const entries = sections(text).filter(s => s.heading.startsWith(version + ' · '));
   if (entries.length !== 1 || !bullets(entries[0].body).length)
     throw Error('Нужен один непустой раздел для ' + version + ' в CHANGELOG.md.');
@@ -38,8 +40,10 @@ export function notes(text, tag, projectVersion, repository = 'ransomewares/aoi'
     '## ' + heading,
     body,
     '---',
-    '**Windows x64** · [Скачать aoi.exe](' + url + '/releases/download/' + tag + '/aoi.exe) · [Последняя версия / Latest](' + url + '/releases/latest) · [Все изменения](' + url + '/blob/main/CHANGELOG.md)',
-    'Для обновления закрой плеер и замени прошлый `aoi.exe` новым. / To update, close aoi and replace the old executable.'
+    '**Windows x64** · ' + (setup ? '[Установщик / Setup](' + url + '/releases/download/' + tag + '/aoi-setup.exe) · ' : '') +
+      '[Скачать aoi.exe](' + url + '/releases/download/' + tag + '/aoi.exe) · [Последняя версия / Latest](' + url + '/releases/latest) · [Все изменения](' + url + '/blob/main/CHANGELOG.md)',
+    setup ? 'Закрой aoi. Для установленной версии запусти `aoi-setup.exe`, для портативной замени `aoi.exe`. / Quit aoi. Run setup for an installed copy or replace the portable executable.'
+      : 'Для обновления закрой плеер и замени прошлый `aoi.exe` новым. / To update, close aoi and replace the old executable.'
   ].join('\n\n') + '\n';
 }
 

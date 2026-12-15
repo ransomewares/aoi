@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe"><img src="docs/images/get-ru.png" height="46" alt="Скачать aoi для Windows x64"></a>
+  <a href="https://github.com/ransomewares/aoi/releases/latest/download/aoi-setup.exe"><img src="docs/images/get-ru.png" height="46" alt="Скачать aoi для Windows x64"></a>
   &nbsp;
   <a href="https://github.com/ransomewares/aoi/releases/latest"><img src="docs/images/updates-ru.png" height="46" alt="Что нового в последней версии"></a>
 </p>
@@ -16,19 +16,25 @@
 
 ![Медиатека aoi с панорамным фоном, поиском по картам и перемоткой по волне](docs/images/library-ru.png)
 
+## aoi 4.1 · Светомузыка
+
+[**Установить aoi**](https://github.com/ransomewares/aoi/releases/latest/download/aoi-setup.exe) &nbsp; · &nbsp; [**Скачать портативный aoi.exe**](https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe)
+
+![Выбор папки и ярлыка в установщике aoi](docs/images/setup-ru.png)
+
 ## Первый запуск
 
-> **Уже пользуешься aoi?** [Скачай последний aoi.exe](https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe), закрой плеер и замени старый файл. Начиная с 3.2.2 aoi проверяет GitHub раз в шесть часов и показывает кнопку **Обновить**, когда выходит новая версия. Запустить проверку вручную можно в **Настройках**.
-
-1. Скачай [**aoi.exe** для Windows x64](https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe) и запусти его. Устанавливать плеер не нужно. Для интерфейса требуется Microsoft Edge WebView2.
+1. Запусти **aoi-setup.exe** и выбери папку. Для портативной версии достаточно открыть **aoi.exe**. Интерфейсу плеера нужен Microsoft Edge WebView2.
 2. Выбери найденную папку или укажи свою. Для **lazer** подойдёт хранилище с `client.realm` и `files`, для **stable** — папка игры или `Songs`.
 3. Нажми <kbd>Ctrl</kbd> + <kbd>K</kbd> и введи название песни, исполнителя, маппера или ID карты. Коллекции уже будут на вкладке **Коллекции**.
+
+Если в общей медиатеке меньше четырёх совпадений, aoi предложит до восьми других карт с osu!. Нажми на карточку, чтобы открыть страницу карты в браузере. В **Настройки → Основные → Подсказки с osu!** можно отключить отправку текста запроса через сервер aoi.
 
 > Добавил новые карты? aoi следит за изменениями в библиотеке. Нажми <kbd>F5</kbd>, чтобы обновить её сразу.
 
 ## От фона карты до винила
 
-**В aoi 4.0** можно начать с любимой карты. Выбери **Оформление → Заставка → Фон трека** или загрузи свою картинку. Пока aoi читает карты, на экране виден ход загрузки. Нажми на превью, чтобы посмотреть заставку целиком.
+В aoi можно начать с любимой карты. Выбери **Оформление → Заставка → Фон трека** или загрузи свою картинку. Пока aoi читает карты, на экране виден ход загрузки. Нажми на превью, чтобы посмотреть заставку целиком.
 
 ![Заставка aoi в розовой теме с индикатором загрузки](docs/images/intro-ru.png)
 
