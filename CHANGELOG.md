@@ -12,12 +12,28 @@
 
 <!-- Следующую правку опиши здесь. Для релиза перенеси готовые пункты в раздел с номером версии. -->
 
+## 3.3.0 · Погружение
+
+*15 декабря 2026*
+
+Включи любимую карту и нажми **F11**. Если захочется поделиться моментом, **Ctrl + Shift + C** соберёт карточку с обложкой и позицией трека. Музыка продолжит играть.
+
 ### Добавлено
 
 - **Режим погружения** по клавише F11. Фон карты занимает весь экран. Через несколько секунд кнопки скрываются, а название песни и звуковая волна остаются. Движение мыши возвращает управление.
 - **Карточка трека** открывается из меню песни или по Ctrl + Shift + C. Выбери квадрат, вертикальную историю, широкий кадр или баннер. Картинку можно скопировать или сохранить в PNG.
 - **Свой звук для этого трека** в окне эффектов. aoi запоминает скорость, тон, эффекты и эквалайзер для конкретной записи. На других песнях продолжают действовать общие настройки.
 - **Discord Rich Presence** в настройках. Включи показ трека в Discord, чтобы друзья видели исполнителя, время и ссылку на карту. При паузе aoi убирает статус. По умолчанию эта функция выключена.
+
+<details>
+<summary><b>English · Immersive listening</b></summary>
+
+- Press **F11** to fill the screen with beatmap art, the song title and a waveform. Move the pointer to bring the controls back. Press **Esc** to return.
+- Press **Ctrl + Shift + C** to capture the current song, or right-click a track in the library. Copy a card or save it as a square, story, widescreen or banner PNG.
+- Turn on **Save sound for this track** in Effects to keep speed, pitch, effects and EQ for that song on your computer.
+- Enable **Discord Rich Presence** in Settings to share playback through the desktop Discord client. Pausing clears your activity. Sharing is off by default.
+
+</details>
 
 ## 3.2.2 · Кнопка обновления
 
