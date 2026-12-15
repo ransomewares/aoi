@@ -78,6 +78,24 @@ dialog::backdrop{background:#090814aa;backdrop-filter:blur(12px)}
 #downloads p{margin:18px 0 0}#downloads #covers p{margin-top:0}
 #exportTrack{margin-bottom:20px}
 #exportTrack .item{width:100%}
+#exportFx{gap:7px}
+#exportFx .i{width:16px;height:16px}
+#mixOptions{margin-top:12px}
+#mixOptions .row{gap:10px}
+.mixPick{position:relative;min-width:0}
+.mixPick select{width:100%;appearance:none;display:block;padding:11px 34px 11px 13px;border-radius:12px;border:1px solid var(--stroke);background:var(--veil);color:var(--fg);font:inherit;font-weight:600;font-size:13px;cursor:pointer;text-overflow:ellipsis}
+.mixPick select:hover{border-color:var(--pink)}
+.mixPick option{color:var(--fg);background:var(--popup)}
+.mixPick span{position:absolute;inset:0 12px 0 auto;display:flex;align-items:center;color:var(--muted);pointer-events:none}
+.mixPick .i{width:14px;height:14px}
+#mixInfo{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted);margin:10px 3px 0}
+#mixSound{color:var(--pink)}
+#mixSize{white-space:nowrap}
+@media(max-height:600px){
+ #downloads{padding-block:16px}
+ #downloads .bar,#exportTrack{margin-bottom:10px}
+ #downloads #actions,#downloads p{margin-top:12px}
+}
 #actions{margin-top:18px}
 .choices,.path,.field input,#custom input{background:color-mix(in srgb,var(--fg) 6%,transparent);color:var(--fg)}
 .setting{display:flex;align-items:center;gap:12px;justify-content:space-between;font-size:14px;font-weight:650;margin:17px 0;cursor:pointer}

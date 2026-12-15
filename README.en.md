@@ -43,7 +43,8 @@ Click the icon next to **aoi**. Choose **Wide** to blend the artwork into the pl
 - **Share a track.** Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> for a snapshot of the current song, or right-click any track. Copy a card or save it as a PNG in four aspect ratios.
 - **Remember a sound.** Enable **Save sound for this track** in Effects. The next song keeps your usual settings.
 - **Discord Rich Presence** is optional. Enable it in **Settings → Discord** to share the song, artist, time and beatmap link through the desktop Discord client. Pausing clears your status.
-- **Save another track.** Right-click a song and choose **Download**. Playback continues. Embed a square cover or the full background in your MP3. Playback effects stay out of the exported file.
+- **Save another track.** Right-click a song and choose **Download**. Playback continues. Embed a square cover or the full background in your MP3.
+- **Make your own version.** Choose **Download → With effects** to save a separate MP3 using your sound settings or a preset. Pick a bitrate from 128 to 320 kbps. Original sound remains the default.
 - **Make a banner.** Save the original background or crop a section in the editor and export it as a JPEG up to 4096 × 4096 pixels.
 - **Loop your favorite part.** Set the start and end with <kbd>[</kbd> and <kbd>]</kbd>. Press <kbd>Esc</kbd> to clear the loop. <kbd>Ctrl</kbd> + <kbd>M</kbd> opens the always-on-top mini player.
 

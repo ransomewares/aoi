@@ -2,7 +2,7 @@
 (async()=>{
  const log=(data,quit=false)=>window.__TAURI__.core.invoke('message',{msg:{type:'qa',data,quit}});
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
- const wait=async q=>{for(let i=0;i<420;i++){if(q())return;await sleep(50)}throw Error('Timeout '+q)};
+ const wait=async q=>{for(let i=0;i<920;i++){if(q())return;await sleep(50)}throw Error('Timeout '+q)};
  const check=(v,msg)=>{if(!v)throw Error(msg)};
  let errors=0,loads=0,pauses=0,frames=0,last=0,stall=0;
  const err=e=>{errors++;log(['error',e.message||String(e.reason||e.type)])};
@@ -20,7 +20,7 @@
   player.muted=true;
   await wait(()=>current&&version&&!loading);
   const a=rows.find(t=>t.hasAudio&&t.format==='MP3'&&t.pics.length&&t.seconds>140);
-  const other=rows.find(t=>t!==a&&t.hasAudio&&t.format==='MP3'&&t.pics.length);
+  const other=rows.find(t=>t!==a&&t.hasAudio&&t.format==='MP3'&&t.pics.length&&t.seconds>=50&&t.seconds<190);
   const ogg=rows.find(t=>t.hasAudio&&t.format==='OGG'&&t.pics.length&&t.seconds>=90&&t.seconds<300);
   check(a&&other&&ogg,'Missing test audio');
   pick(a,true);await wait(()=>ready&&player.currentTime>.25&&image.naturalWidth);
@@ -37,6 +37,29 @@
    await log([label,loads-firstLoads,pauses,frames,Math.round(stall),Math.round(1000*(player.currentTime-initial))]);
   }
   details(other);$('mp3').click();await finish('mp3');
+  const key='trackSound.'+other.key,prev=store[key],oldRate=store.exportRate;
+  const restore=(k,v)=>{if(v==null)localStorage.removeItem(storageKey(k));else store[k]=v};
+  const playingSound=JSON.stringify(fx);
+  try{
+   store[key]=JSON.stringify({...baseSound,mode:'Вручную',speed:126,pitch:1,room:20,echo:7,pan:15,width:115,curve:curves.Бас});
+   details(other);$('exportFx').click();
+   check($('mixPreset').value==='mine'&&download.mix?.pitch===1&&download.mix.speed===126,'Wrong sound snapshot');
+   $('mixRate').value='192';$('mixRate').onchange();
+   check(download.mix.bitrate===192&&download.mix.curve[0]===6,'Missing EQ or bitrate');
+   $('mp3').click();
+   await wait(()=>saving&&parseInt($('job').textContent)>0);
+   await finish('mp3+fx');
+   check($('feedback').textContent.includes('(aoi FX)'),'Expected a separate MP3');
+   store[key]=JSON.stringify({...baseSound,on:false});
+   details(ogg);$('exportFx').click();$('mixPreset').value='Slowed + Reverb';$('mixPreset').onchange();
+   check(download.mix.room===32&&!download.mix.lock&&download.mix.bitrate===192,'Export preset ignored');
+   $('mp3').click();await wait(()=>saving&&!$('cancel').disabled);$('cancel').click();
+   await finish('cancel+fx');
+   details(other);check(!download.withFx&&!$('mp3').disabled,'Original not restored');
+   $('exportFx').click();check($('mp3').disabled,'Empty effects selection');
+   $('exportOriginal').click();$('downloads').close();
+   check(JSON.stringify(fx)===playingSound,'Changed playback settings')
+  }finally{restore(key,prev);restore('exportRate',oldRate)}
   details(other);$('saveBg').click();await finish('background');
   details(ogg);$('mp3').click();
   await wait(()=>saving&&!$('cancel').disabled);

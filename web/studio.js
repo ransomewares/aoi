@@ -34,6 +34,67 @@ function loadSound(key){
  return null
 }
 let fx=loadSound('audioFX')||structuredClone(baseSound),soundKey='',beforeEditing=null;
+// Capture the target once. Presets in the download dialog never touch playback.
+function prepareMix(target){
+ const t=target.track;
+ $('exportSound').hidden=!t.hasAudio;
+ const sound=t.key===current?.key?fx:loadSound('trackSound.'+t.key)||loadSound('audioFX')||baseSound;
+ target.sound=structuredClone(sound);
+ const custom=sound.on&&(sound.speed!==100||sound.pitch||sound.preamp||sound.curve.some(Boolean)||sound.room||sound.echo||sound.pan||sound.width!==100);
+ const label=custom?tr('Мой звук')+(rates[sound.mode]&&sound.mode!=='Оригинал'?' · '+sound.mode:''):tr('Выбери эффект');
+ const preset=$('mixPreset');
+ preset.replaceChildren(new Option(label,custom?'mine':''));
+ preset.options[0].disabled=!custom;
+ for(const name of Object.keys(rates).slice(1))preset.add(new Option(name,name));
+ preset.selectedIndex=0;
+ const bitrates=[128,192,256,320];
+ $('mixRate').replaceChildren(...bitrates.map(n=>new Option(n+tr(' кбит/с'),n)));
+ $('mixRate').value=bitrates.includes(+store.exportRate)?store.exportRate:'320';
+ configureMix(false)
+}
+function configureMix(enabled){
+ if(!download)return;
+ download.withFx=enabled;
+ $('mixOptions').hidden=!enabled;
+ for(const b of [$('exportOriginal'),$('exportFx')]){
+  const active=enabled===(b.id==='exportFx');
+  b.classList.toggle('chosen',active);b.setAttribute('aria-pressed',String(active))
+ }
+ const key=$('mixPreset').value;
+ let sound=null;
+ if(key==='mine')sound=download.sound;
+ else if(key){
+  const [speed,lock,room,echo]=rates[key];
+  sound={...baseSound,speed,lock,room,echo}
+ }
+ const bitrate=Number($('mixRate').value);
+ download.mix=sound?{...sound,bitrate}:null;
+ const t=download.track;
+ const duration=t.duration||t.seconds||0;
+ let detail=tr('Выбери эффект для копии'),size='';
+ if(sound){
+  const {speed,pitch,lock,room,echo,pan,width,preamp,curve}=sound;
+  const parts=[(speed/100).toFixed(2)+'×'];
+  const shift=pitch+(lock?0:12*Math.log2(speed/100));
+  if(Math.abs(shift)>.01)parts.push((shift>0?'+':'')+Number(shift.toFixed(1))+tr(' пт'));
+  if(preamp||curve.some(Boolean))parts.push('EQ');
+  if(room)parts.push('Reverb');
+  if(echo)parts.push(tr('Эхо'));
+  if(pan||width!==100)parts.push('Stereo');
+  detail=parts.join(' · ');
+  const length=duration*100/speed;
+  if(length)size='≈ '+clock(length)+' · '+(length*bitrate/8000).toFixed(1)+tr(' МБ')
+ }
+ setText('mixSound',detail);setText('mixSize',size);
+ downloadButtons()
+}
+on('exportOriginal',()=>configureMix(false));
+on('exportFx',()=>configureMix(true));
+$('mixPreset').onchange=()=>configureMix(true);
+$('mixRate').onchange=()=>{
+ configureMix(true);
+ try{store.exportRate=$('mixRate').value}catch{}
+};
 function selectSound(t){
  beforeEditing=null;
  const key='trackSound.'+t.key;

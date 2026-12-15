@@ -370,6 +370,12 @@ impl Library {
         let cover = msg["cover"].as_str().unwrap_or("square");
         let banner = msg["data"].as_str().unwrap_or_default();
         let items: Vec<[usize; 2]> = serde_json::from_value(msg["items"].clone())?;
+        let mix: Option<media::Mix> =
+            serde_json::from_value(msg["mix"].clone()).context("Проверь настройки звука")?;
+        if let Some(mix) = mix.as_ref() {
+            ensure!(mode == "mp3" && items.len() == 1, "Проверь настройки звука");
+            mix.validate()?;
+        }
         ensure!(
             !items.is_empty() && items.len() <= idx.cat.tracks.len(),
             "Трек не найден"
@@ -398,11 +404,26 @@ impl Library {
             if done + errors == 0 || timer.elapsed().as_millis() > 110 {
                 reply(
                     app,
-                    json!({"type":"saving","id":msg["id"],"done":done+errors,"total":total,"title":t.title}),
+                    json!({"type":"saving","id":msg["id"],"done":done+errors,"total":total,"title":t.title,"percent":mix.as_ref().map(|_|0)}),
                 );
                 timer = Instant::now()
             }
-            match media::save(&folder, t, p, kind, cover, banner, &self.cancel) {
+            let export = media::Export {
+                mode: kind,
+                cover,
+                banner,
+                mix: mix.as_ref(),
+                progress: &mut |percent| {
+                    if timer.elapsed().as_millis() >= 120 || percent == 99 {
+                        reply(
+                            app,
+                            json!({"type":"saving","id":msg["id"],"done":0,"total":1,"title":t.title,"percent":percent}),
+                        );
+                        timer = Instant::now();
+                    }
+                },
+            };
+            match export.save(&folder, t, p, &self.cancel) {
                 Ok(name) => {
                     file = Some(name);
                     done += 1

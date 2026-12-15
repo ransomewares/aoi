@@ -11,8 +11,10 @@ use std::{
 mod lazer;
 pub mod media;
 mod realm;
+mod render;
 mod sources;
 mod stable;
+mod stretch;
 pub use sources::{default_lazer, Source};
 pub const LAZER: &str = "osu!lazer";
 pub const CLASSIC: &str = "osu!stable";

@@ -423,7 +423,7 @@ on('mute',()=>{$('volume').value=player.volume?0:store.unmute||35;volume()});vol
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape')hideMenus();
  if(document.querySelector('dialog[open]')){
-  if(($('effects').open||$('downloads').open||$('editor').open||$('lineup').open)&&e.code==='Space'&&!e.target.matches('input,textarea')){e.preventDefault();if(!e.repeat)toggle()}
+  if(($('effects').open||$('downloads').open||$('editor').open||$('lineup').open)&&e.code==='Space'&&!e.target.matches('input,textarea,select,button')){e.preventDefault();if(!e.repeat)toggle()}
   return
  }
  if(e.key==='F5'){e.preventDefault();if(!loading&&!saving)post('load');return}
@@ -453,7 +453,7 @@ function downloadButtons(){
  if(!download)return;
  const t=download.track;
  const noArt=!t.pics[download.pic];
- $('mp3').disabled=saving||!t.hasAudio;
+ $('mp3').disabled=saving||!t.hasAudio||(download.withFx&&!download.mix);
  $('saveBg').disabled=saving||noArt;
  $('banner').disabled=saving||noArt||download.opening;
  $('coverMenu').disabled=saving;
@@ -469,6 +469,7 @@ function openDownloads(t){
  if(!t||loading||saving)return;
  releaseDownload();
  const target=download={track:t,version,pic:artIndex.get(t.id)||0,abort:new AbortController()};
+ prepareMix(target);
  $('exportTrack').append(item(t,true));downloadButtons();$('downloads').showModal();
  if(t.scanArt){
   fetch('http://beats.localhost/art/'+version+'/'+t.id,{signal:target.abort.signal}).then(r=>r.ok?r.json():[]).then(pics=>{
@@ -494,6 +495,10 @@ async function save(mode,items=[current],data=null,target=null){
  }
  const id=++exportId;
  const job={id,mode,cover,version,items:items.map(t=>[t.id,target?target.pic:artIndex.get(t.id)||0]),data};
+ if(mode==='mp3'&&target?.withFx){
+  if(!target.mix)return;
+  job.mix=target.mix
+ }
  $('downloads').close();$('editor').close();$('toast').hidden=true;busy(true);
  $('job').textContent=tr('Сохранение · ')+items[0].title;
  $('jobProgress').style.width='0%';$('task').hidden=false;
@@ -559,8 +564,8 @@ const connected=window.__TAURI__.event.listen('reply',async e=>{
   case 'saving':
    if(!saving||m.id!==exportId)break;
    $('cancel').disabled=false;
-   $('job').textContent=(m.total>1?m.done+' / '+m.total+' · ':tr('Сохранение · '))+m.title;
-   $('jobProgress').style.width=(m.total===1?52:100*m.done/m.total)+'%';break;
+   $('job').textContent=(m.percent!=null?m.percent+'% · ':m.total>1?m.done+' / '+m.total+' · ':tr('Сохранение · '))+m.title;
+   $('jobProgress').style.width=(m.percent??(m.total===1?52:100*m.done/m.total))+'%';break;
   case 'notice':notify(m.text);break;
   case 'error':notify(m.error,true);break;
  }

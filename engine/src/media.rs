@@ -1,5 +1,7 @@
 //! Image decoding, MP3 tagging, Ogg/WAVE conversion and atomic export.
 use super::*;
+pub use crate::render::Mix;
+use crate::render::Renderer;
 use id3::{
     frame::{Comment, Picture, PictureType},
     Tag, TagLike, Version,
@@ -150,7 +152,12 @@ impl Drop for Lame {
     }
 }
 static LAME: OnceLock<libloading::Library> = OnceLock::new();
-fn transcode(audio: &Path, out: &mut impl Write, cancel: &AtomicBool) -> Result<()> {
+fn transcode(
+    audio: &Path,
+    out: &mut impl Write,
+    cancel: &AtomicBool,
+    options: &mut Export,
+) -> Result<()> {
     let mut stream = probe(audio)?;
     let track = stream.default_track().context("Нет аудиодорожки")?;
     let id = track.id;
@@ -158,6 +165,16 @@ fn transcode(audio: &Path, out: &mut impl Write, cancel: &AtomicBool) -> Result<
     let mut decoder = symphonia::default::get_codecs().make(p, &Default::default())?;
     let rate = p.sample_rate.context("Неизвестная частота")? as i32;
     let channels = p.channels.context("Нет каналов")?.count();
+    let mut render = options
+        .mix
+        .map(|mix| Renderer::new(rate, mix))
+        .transpose()?;
+    let encoder_channels = if render.is_some() { 2 } else { channels };
+    let bitrate = options.mix.map_or(320, |v| v.bitrate as i32);
+    let input_rate = render.as_ref().map_or(rate, |r| r.rate);
+    let estimate = p.n_frames.filter(|&n| n > 0);
+    let size = fs::metadata(audio)?.len().max(1);
+    let (mut frames, mut bytes_read, mut percent) = (0u64, 0u64, 0u8);
     ensure!(
         channels == 1 || channels == 2,
         "Поддерживаются моно и стерео"
@@ -173,9 +190,14 @@ fn transcode(audio: &Path, out: &mut impl Write, cancel: &AtomicBool) -> Result<
         ensure!(!handle.is_null(), "LAME не запущен");
         let _lame = Lame { handle, close };
         ensure!(
-            (function!("set_in_samplerate", Ptr, i32))(handle, rate) == 0
-                && (function!("set_num_channels", Ptr, i32))(handle, channels as i32) == 0
-                && (function!("set_brate", Ptr, i32))(handle, 320) == 0
+            (function!("set_in_samplerate", Ptr, i32))(handle, input_rate) == 0
+                && (render.is_none()
+                    || (function!("set_out_samplerate", Ptr, i32))(
+                        handle,
+                        if rate % 48000 == 0 { 48000 } else { 44100 }
+                    ) == 0)
+                && (function!("set_num_channels", Ptr, i32))(handle, encoder_channels as i32) == 0
+                && (function!("set_brate", Ptr, i32))(handle, bitrate) == 0
                 && (function!("set_bWriteVbrTag", Ptr, i32))(handle, 0) == 0
                 && (function!("init_params", Ptr))(handle) == 0,
             "Неподдерживаемый формат звука"
@@ -199,39 +221,10 @@ fn transcode(audio: &Path, out: &mut impl Write, cancel: &AtomicBool) -> Result<
         );
         let flush = function!("encode_flush", Ptr, *mut u8, i32);
         let mut bytes = vec![0u8; 65536];
-        let mut buffer: Option<SampleBuffer<i16>> = None;
-        loop {
-            ensure!(!cancel.load(Ordering::Relaxed), "Отменено");
-            let packet = match stream.next_packet() {
-                Ok(p) => p,
-                Err(symphonia::core::errors::Error::IoError(e))
-                    if e.kind() == std::io::ErrorKind::UnexpectedEof =>
-                {
-                    break
-                }
-                Err(e) => return Err(e.into()),
-            };
-            if packet.track_id() != id {
-                continue;
-            }
-            let decoded = decoder.decode(&packet)?;
-            ensure!(
-                decoded.spec().channels.count() == channels,
-                "Изменилось число каналов"
-            );
-            if buffer
-                .as_ref()
-                .is_none_or(|b| b.capacity() < decoded.capacity() * channels)
-            {
-                buffer = Some(SampleBuffer::<i16>::new(
-                    decoded.capacity() as u64,
-                    *decoded.spec(),
-                ));
-            }
-            let pcm = buffer.as_mut().unwrap();
-            pcm.copy_interleaved_ref(decoded);
-            for samples in pcm.samples_mut().chunks_mut(16384 * channels) {
-                let n = if channels == 2 {
+        let mut encode = |pcm: &mut [i16]| -> Result<()> {
+            for samples in pcm.chunks_mut(16384 * encoder_channels) {
+                ensure!(!cancel.load(Ordering::Relaxed), "Отменено");
+                let n = if encoder_channels == 2 {
                     stereo(
                         handle,
                         samples.as_mut_ptr(),
@@ -252,6 +245,59 @@ fn transcode(audio: &Path, out: &mut impl Write, cancel: &AtomicBool) -> Result<
                 ensure!(n >= 0, "Ошибка кодирования в MP3");
                 out.write_all(&bytes[..n as usize])?;
             }
+            Ok(())
+        };
+        let mut buffer: Option<SampleBuffer<i16>> = None;
+        loop {
+            ensure!(!cancel.load(Ordering::Relaxed), "Отменено");
+            let packet = match stream.next_packet() {
+                Ok(p) => p,
+                Err(symphonia::core::errors::Error::IoError(e))
+                    if e.kind() == std::io::ErrorKind::UnexpectedEof =>
+                {
+                    break
+                }
+                Err(e) => return Err(e.into()),
+            };
+            if packet.track_id() != id {
+                continue;
+            }
+            let decoded = decoder.decode(&packet)?;
+            bytes_read += packet.data.len() as u64;
+            frames += decoded.frames() as u64;
+            ensure!(
+                decoded.spec().channels.count() == channels,
+                "Изменилось число каналов"
+            );
+            if buffer
+                .as_ref()
+                .is_none_or(|b| b.capacity() < decoded.capacity() * channels)
+            {
+                buffer = Some(SampleBuffer::<i16>::new(
+                    decoded.capacity() as u64,
+                    *decoded.spec(),
+                ));
+            }
+            let pcm = buffer.as_mut().unwrap();
+            pcm.copy_interleaved_ref(decoded);
+            if let Some(renderer) = render.as_mut() {
+                for samples in pcm.samples().chunks(4096 * channels) {
+                    encode(renderer.process(samples, channels)?)?;
+                }
+                let part = estimate
+                    .map_or(bytes_read * 100 / size, |n| frames * 100 / n)
+                    .min(99) as u8;
+                if part > percent {
+                    (options.progress)(part);
+                    percent = part;
+                }
+            } else {
+                encode(pcm.samples_mut())?;
+            }
+        }
+        ensure!(frames > 0, "Нет звука");
+        if let Some(renderer) = render.as_mut() {
+            encode(renderer.process(&[], channels)?)?
         }
         let n = flush(handle, bytes.as_mut_ptr(), bytes.len() as i32);
         ensure!(n >= 0, "Ошибка завершения MP3");
@@ -274,10 +320,11 @@ fn song(
     out: &mut fs::File,
     t: &Track,
     pic: Option<&Art>,
-    cover: &str,
+    options: &mut Export,
     cancel: &AtomicBool,
 ) -> Result<()> {
     ensure!(t.has_audio, "Нет аудиофайла.");
+    let cover = options.cover;
     let mut file = fs::File::open(&t.audio)?;
     let mut signature = [0u8; 4];
     file.read_exact(&mut signature)?;
@@ -304,12 +351,20 @@ fn song(
     } else {
         LAZER
     };
-    tag.set_title(&t.title);
+    if options.mix.is_some() {
+        tag.set_title(format!("{} (aoi FX)", t.title));
+        for id in ["TLEN", "TBPM", "TSSE", "RVA2", "SYLT", "ETCO"] {
+            tag.remove(id);
+        }
+    } else {
+        tag.set_title(&t.title);
+    }
     tag.set_artist(&t.artist);
     tag.set_album_artist(&t.artist);
     tag.set_album(first(&[&t.source, game]));
     if t.bpm > 0 {
-        tag.set_text("TBPM", t.bpm.to_string());
+        let speed = options.mix.map_or(100, |m| m.speed as u32);
+        tag.set_text("TBPM", ((t.bpm as u32 * speed + 50) / 100).to_string());
     }
     let mut note = format!("{game} • {}", t.mapper);
     if t.set_id > 0 {
@@ -333,13 +388,13 @@ fn song(
             data: jpeg(&art.path, n, n, square, 93)?,
         });
     }
-    // Write the final ID3 prefix first, then stream the original frames exactly once.
+    // Write the final ID3 prefix first, then stream the audio once.
     ensure!(!cancel.load(Ordering::Relaxed), "Отменено");
     tag.write_to(&mut *out, Version::Id3v23)?;
     drop(tag);
-    if convert {
+    if convert || options.mix.is_some() {
         let mut writer = std::io::BufWriter::with_capacity(128 * 1024, out);
-        transcode(&t.audio, &mut writer, cancel)?;
+        transcode(&t.audio, &mut writer, cancel, options)?;
         writer.flush()?;
     } else {
         copy_audio(&mut file, out, cancel)?;
@@ -420,58 +475,97 @@ pub fn save(
     banner: &str,
     cancel: &AtomicBool,
 ) -> Result<String> {
-    let art = t.art().get(pic);
-    let (dir, extension) = match mode {
-        "mp3" => ("MP3", "mp3"),
-        "bg" => ("Фоны", art.context("У этой карты нет фона.")?.ext.as_str()),
-        "banner" => ("Баннеры", "jpg"),
-        _ => bail!("Неизвестный формат"),
-    };
-    let dir = folder.join(dir);
-    fs::create_dir_all(&dir)?;
-    ensure!(
-        !dir.symlink_metadata()?.file_type().is_symlink(),
-        "Выбери другую папку"
-    );
-    let name = format!("{} - {}", t.artist, t.title)
-        .replace(|c: char| c.is_control() || "\\/:*?\"<>|".contains(c), " ");
-    let mut stem = name
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .take(122)
-        .collect::<String>()
-        .trim_end_matches([' ', '.'])
-        .to_owned();
-    if mode == "bg" && t.art().len() > 1 {
-        stem += &format!(" — {}", pic + 1)
+    Export {
+        mode,
+        cover,
+        banner,
+        mix: None,
+        progress: &mut |_| {},
     }
-    let mut tmp = tempfile::Builder::new().prefix(".aoi-").tempfile_in(&dir)?;
-    let out = tmp.as_file_mut();
-    match mode {
-        "mp3" => song(out, t, art, cover, cancel)?,
-        "bg" => {
-            copy_audio(&mut fs::File::open(&art.unwrap().path)?, out, cancel)?;
+    .save(folder, t, pic, cancel)
+}
+
+pub struct Export<'a> {
+    pub mode: &'a str,
+    pub cover: &'a str,
+    pub banner: &'a str,
+    pub mix: Option<&'a Mix>,
+    pub progress: &'a mut dyn FnMut(u8),
+}
+impl Export<'_> {
+    pub fn save(
+        mut self,
+        folder: &Path,
+        t: &Track,
+        pic: usize,
+        cancel: &AtomicBool,
+    ) -> Result<String> {
+        let mode = self.mode;
+        if let Some(mix) = self.mix {
+            ensure!(mode == "mp3", "Проверь настройки звука");
+            mix.validate()?;
         }
-        _ => {
-            render_banner(art.context("У этой карты нет фона.")?, banner, out, cancel)?;
-        }
-    }
-    out.flush()?;
-    ensure!(!cancel.load(Ordering::Relaxed), "Отменено");
-    for i in 1..=10000 {
-        ensure!(!cancel.load(Ordering::Relaxed), "Отменено");
-        let name = if i == 1 {
-            format!("{stem}.{extension}")
-        } else {
-            format!("{stem} ({i}).{extension}")
+        let art = t.art().get(pic);
+        let (dir, extension) = match mode {
+            "mp3" => ("MP3", "mp3"),
+            "bg" => ("Фоны", art.context("У этой карты нет фона.")?.ext.as_str()),
+            "banner" => ("Баннеры", "jpg"),
+            _ => bail!("Неизвестный формат"),
         };
-        match tmp.persist_noclobber(dir.join(&name)) {
-            Ok(_) => return Ok(name),
-            Err(e) if e.error.kind() == std::io::ErrorKind::AlreadyExists => tmp = e.file,
-            Err(e) => return Err(e.error.into()),
+        let dir = folder.join(dir);
+        fs::create_dir_all(&dir)?;
+        ensure!(
+            !dir.symlink_metadata()?.file_type().is_symlink(),
+            "Выбери другую папку"
+        );
+        let name = format!("{} - {}", t.artist, t.title)
+            .replace(|c: char| c.is_control() || "\\/:*?\"<>|".contains(c), " ");
+        let mut stem = name
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .chars()
+            .take(122)
+            .collect::<String>()
+            .trim_end_matches([' ', '.'])
+            .to_owned();
+        if mode == "bg" && t.art().len() > 1 {
+            stem += &format!(" — {}", pic + 1)
         }
+        if self.mix.is_some() {
+            stem += " (aoi FX)"
+        }
+        let mut tmp = tempfile::Builder::new().prefix(".aoi-").tempfile_in(&dir)?;
+        let out = tmp.as_file_mut();
+        match mode {
+            "mp3" => song(out, t, art, &mut self, cancel)?,
+            "bg" => {
+                copy_audio(&mut fs::File::open(&art.unwrap().path)?, out, cancel)?;
+            }
+            _ => {
+                render_banner(
+                    art.context("У этой карты нет фона.")?,
+                    self.banner,
+                    out,
+                    cancel,
+                )?;
+            }
+        }
+        out.flush()?;
+        ensure!(!cancel.load(Ordering::Relaxed), "Отменено");
+        for i in 1..=10000 {
+            ensure!(!cancel.load(Ordering::Relaxed), "Отменено");
+            let name = if i == 1 {
+                format!("{stem}.{extension}")
+            } else {
+                format!("{stem} ({i}).{extension}")
+            };
+            match tmp.persist_noclobber(dir.join(&name)) {
+                Ok(_) => return Ok(name),
+                Err(e) if e.error.kind() == std::io::ErrorKind::AlreadyExists => tmp = e.file,
+                Err(e) => return Err(e.error.into()),
+            }
+        }
+        bail!("Слишком много одноимённых файлов")
     }
-    bail!("Слишком много одноимённых файлов")
 }

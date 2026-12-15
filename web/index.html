@@ -100,13 +100,27 @@
  <div class="pulse"><i></i><i></i><i></i><i></i><i></i></div><h2 id="loadTitle">Собираю медиатеку</h2><p id="loadText">Ищу треки и коллекции…</p>
  <div class="meter"><div id="progress"></div></div><div class="row" id="recover" hidden><button id="retry" class="plain" data-icon="refresh">Обновить</button><button id="choose" class="mini" data-icon="folder">Выбрать папку osu!</button></div>
 </div>
-<dialog id="downloads"><div class="row bar"><h2 class="grow el">Скачать</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div id="exportTrack" class="row"></div>   <div id="actions">
+<dialog id="downloads"><div class="row bar"><h2 class="grow el">Скачать</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div id="exportTrack" class="row"></div>
+   <div id="exportSound">
+    <div class="row choices" role="group" aria-label="Звук в MP3">
+     <button id="exportOriginal" aria-pressed="true" class="chosen">Оригинал</button>
+     <button id="exportFx" aria-pressed="false" data-icon="knobs">С эффектами</button>
+    </div>
+    <div id="mixOptions" hidden>
+     <div class="row">
+      <label class="mixPick grow"><select id="mixPreset" aria-label="Эффект для копии"></select><span data-icon="down"></span></label>
+      <label class="mixPick"><select id="mixRate" aria-label="Битрейт MP3"></select><span data-icon="down"></span></label>
+     </div>
+     <div class="row" id="mixInfo" aria-live="polite"><span id="mixSound" class="grow el"></span><span id="mixSize"></span></div>
+    </div>
+   </div>
+   <div id="actions">
     <div class="primary row"><button id="mp3" data-icon="download">Скачать MP3</button><button id="coverMenu" title="Варианты обложки" data-icon="down"></button>
       <div class="menu" id="covers" hidden><p>Обложка в MP3</p><button data-cover="square">Квадрат по центру</button><button data-cover="full">Фон целиком</button><button data-cover="none">Не добавлять</button></div>
     </div>
     <div class="row secondary"><button id="saveBg" data-icon="image">Скачать фон</button><button id="banner" data-icon="crop">Сделать баннер</button></div>
    </div>
-<p>MP3 сохраняется с исходной скоростью и без эффектов плеера. Стрелка рядом с кнопкой открывает выбор обложки.</p></dialog>
+<p>Стрелка рядом с кнопкой MP3 открывает выбор обложки.</p></dialog>
 <dialog id="themes"><div class="row bar"><h2 class="grow el">Оформление</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div id="swatches"></div>
 <h3>Обложка</h3><div id="shapes" class="row choices"><button data-shape="wide">Панорама</button><button data-shape="album">Квадрат</button><button data-shape="fit">Целиком</button><button data-shape="vinyl">Винил</button></div>
 <label class="setting">Подсветка в цвет обложки<input id="ambient" type="checkbox"></label>
@@ -181,7 +195,7 @@
  <div class="path row"><span class="grow" id="source"></span><button class="plain" id="changeSource">Изменить</button></div>
  <div class="row"><p id="sourceInfo" class="grow"></p><button id="auto" class="plain">Выбрать другую</button></div>
  </section>
- <div class="footnote row"><span id="appVersion">aoi 3.3.0</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
+ <div class="footnote row"><span id="appVersion">aoi 3.4.0</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
 </dialog>
 <dialog id="updatePrompt" aria-labelledby="updateTitle">
  <div class="row bar"><h2 class="grow" id="updateTitle">Доступно обновление</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>

@@ -7,5 +7,6 @@
 *.ico binary
 web/stretch.js -whitespace
 web/Notices.txt -whitespace
+engine/vendor/signalsmith/**/*.h -whitespace
 *.png binary
 .githooks/* text eol=lf
