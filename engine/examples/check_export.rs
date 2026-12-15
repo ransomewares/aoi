@@ -26,6 +26,13 @@ fn main() -> anyhow::Result<()> {
                 continue;
             };
             let dur = media::duration(&t.audio)?;
+            let thumb = media::jpeg(&t.art()[0].path, 168, 108, true, 82)?;
+            let preview = image::load_from_memory(&thumb)?;
+            assert_eq!((preview.width(), preview.height()), (168, 108));
+            if dur <= 900. {
+                assert!(media::waveform(&t.audio, || true).is_err());
+                assert_eq!(media::waveform(&t.audio, || false)?.len(), 850);
+            }
             let off = AtomicBool::new(false);
             let name = media::save(temp.path(), t, 0, "mp3", "square", "", &off)?;
             let file = temp.path().join("MP3").join(name);

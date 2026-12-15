@@ -46,6 +46,7 @@ pub struct Library {
     pub busy: AtomicBool,
     pub cancel: AtomicBool,
     pub exit: AtomicBool,
+    stream: Mutex<Option<crate::streaming::Audio>>,
 }
 fn game_paths() -> Vec<PathBuf> {
     use windows_sys::Win32::{
@@ -110,6 +111,7 @@ impl Library {
             busy: false.into(),
             cancel: false.into(),
             exit: false.into(),
+            stream: Mutex::new(None),
         }
     }
     fn index(&self) -> Option<Arc<Index>> {
@@ -259,10 +261,11 @@ impl Library {
             "connect" => self.load(app, msg["path"].as_str().map(PathBuf::from)),
             "source" | "folder" => {
                 let src = op == "source";
-                let title = if src {
-                    "Выбери папку osu!, Songs или хранилище lazer"
-                } else {
-                    "Куда сохранять музыку и фоны"
+                let title = match (src, msg["language"] == "en") {
+                    (true, true) => "Choose an osu! folder, Songs or lazer storage",
+                    (false, true) => "Choose where to save music and backgrounds",
+                    (true, false) => "Выбери папку osu!, Songs или хранилище lazer",
+                    (false, false) => "Куда сохранять музыку и фоны",
                 };
                 let cfg = self.cfg();
                 let start = if src {
@@ -347,6 +350,36 @@ impl Library {
         );
         Ok(())
     }
+    // The playing track remains seekable when a background rescan updates the index.
+    pub fn audio(&self, version: u32, id: usize) -> Result<crate::streaming::Audio> {
+        let mut last = self.stream.lock().unwrap();
+        if let Some(active) = last.as_ref().filter(|a| a.version == version && a.id == id) {
+            return Ok(active.clone());
+        }
+        let idx = self.index().context("Нет медиатеки")?;
+        ensure!(idx.version == version, "Старая версия");
+        let t = idx.cat.tracks.get(id).context("Трек не найден")?;
+        ensure!(t.has_audio, "Нет звука");
+        let next = crate::streaming::Audio {
+            version,
+            id,
+            path: t.audio.clone(),
+            mime: match t.format.as_str() {
+                "OGG" => "audio/ogg",
+                "WAV" => "audio/wav",
+                _ => "audio/mpeg",
+            },
+        };
+        *last = Some(next.clone());
+        Ok(next)
+    }
+    pub fn is_current(&self, version: u32, id: usize) -> bool {
+        self.stream
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|s| s.version == version && s.id == id)
+    }
     pub fn resource(&self, path: &str) -> Result<(&'static str, Vec<u8>)> {
         let idx = self.index().context("Нет медиатеки")?;
         if path == "/library" {
@@ -365,19 +398,9 @@ impl Library {
                 "application/json",
                 serde_json::to_vec(&media::duration(&t.audio)?)?,
             )),
-            "audio" if t.has_audio => {
-                ensure!(
-                    t.audio.metadata()?.len() < 512_000_000,
-                    "Аудиофайл слишком большой"
-                );
-                Ok((
-                    match t.format.as_str() {
-                        "OGG" => "audio/ogg",
-                        "WAV" => "audio/wav",
-                        _ => "audio/mpeg",
-                    },
-                    fs::read(&t.audio)?,
-                ))
+            "wave" if t.has_audio && self.is_current(idx.version, id) => {
+                let bins = media::waveform(&t.audio, || !self.is_current(idx.version, id))?;
+                Ok(("application/json", serde_json::to_vec(&bins)?))
             }
             "art" => Ok(("application/json", serde_json::to_vec(t.art())?)),
             "image" | "thumb" => {

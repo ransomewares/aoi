@@ -71,6 +71,27 @@ pub fn round(w: &tauri::Window) {
         }
     }
 }
+pub fn background(win: &WebviewWindow, hidden: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    };
+    use windows_core::Interface;
+    let _ = win.with_webview(move |platform| unsafe {
+        let Ok(core) = platform.controller().CoreWebView2() else {
+            return;
+        };
+        let Ok(view) = core.cast::<ICoreWebView2_19>() else {
+            return;
+        };
+        let level = if hidden {
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+        } else {
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+        };
+        let _ = view.SetMemoryUsageTargetLevel(level);
+    });
+}
 fn home() -> PathBuf {
     #[cfg(feature = "qa")]
     if let Some(dir) = std::env::var_os("AOI_TEST") {
@@ -78,6 +99,21 @@ fn home() -> PathBuf {
     }
     PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("aoi")
 }
+pub fn hardware_enabled() -> bool {
+    fs::read(home().join("hardware.txt")).is_ok_and(|v| v == b"on")
+}
+
+#[tauri::command]
+pub fn hardware(enabled: Option<bool>) -> std::result::Result<bool, String> {
+    if let Some(on) = enabled {
+        let dir = home();
+        fs::create_dir_all(&dir)
+            .and_then(|_| fs::write(dir.join("hardware.txt"), if on { "on" } else { "off" }))
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(hardware_enabled())
+}
+
 fn protect(bytes: &mut [u8], encode: bool) -> Result<Vec<u8>> {
     let b = Blob {
         len: bytes.len() as u32,
@@ -178,7 +214,12 @@ fn secure(operation: &str, value: Value) -> Result<Value> {
             if host == "https://aoi-sync.test.workers.dev" {
                 return Ok(Value::Null);
             }
-            let url: Vec<u16> = format!("{host}/oauth/start?challenge={challenge}")
+            let lang = if value["language"] == "en" {
+                "en"
+            } else {
+                "ru"
+            };
+            let url: Vec<u16> = format!("{host}/oauth/start?challenge={challenge}&lang={lang}")
                 .encode_utf16()
                 .chain([0])
                 .collect();
@@ -198,17 +239,6 @@ fn secure(operation: &str, value: Value) -> Result<Value> {
                 "Не удалось открыть браузер"
             );
             Ok(Value::Null)
-        }
-        "lyrics" => {
-            let Some(file) = rfd::FileDialog::new()
-                .set_title("Текст с разметкой времени")
-                .add_filter("LRC", &["lrc", "elrc"])
-                .pick_file()
-            else {
-                return Ok(Value::Null);
-            };
-            ensure!(file.metadata()?.len() < 1_000_000, "Файл больше 1 МБ");
-            Ok(Value::String(fs::read_to_string(file)?))
         }
         _ => bail!("Неизвестный запрос"),
     }

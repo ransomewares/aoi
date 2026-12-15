@@ -1,10 +1,10 @@
 'use strict';
 const read=(key,d)=>{try{return JSON.parse(store[key])??d}catch{return d}};
-const write=(k,v)=>{try{store[k]=JSON.stringify(v)}catch{notify('Локальное хранилище заполнено.',true)}};
+const write=(k,v)=>{try{store[k]=JSON.stringify(v)}catch{notify(tr('Локальное хранилище заполнено.'),true)}};
 let byKey=new Map(),sets=[],scope=null,up=[],before=[],order=[],manual=0,repeat=Number(store.repeat||0),shuffle=read('shuffle',false);
 let books=read('books',[]),sessions=read('recent',[]),covers=read('art',{}),addTargets=[],editing,menuTarget;
 var timeTimer;let startAt=0,persistTimer,sleepAt=0,queueLimit=50,previousRoot;
-const historyList={name:'История',history:true};
+const historyList={get name(){return tr('История')},history:true};
 function scheduleTimes(){
  clearTimeout(timeTimer);
  timeTimer=setTimeout(()=>{
@@ -13,7 +13,7 @@ function scheduleTimes(){
    t.checking=true;
    fetch('http://beats.localhost/time/'+version+'/'+t.id).then(r=>r.ok?r.json():0).then(length=>{
     if(!length||t.duration)return;t.duration=length;
-    const time=visible.get(shown.indexOf(t))?.querySelector('time');if(time){time.textContent=clock(length);time.title='Длительность трека'}
+    const time=visible.get(shown.indexOf(t))?.querySelector('time');if(time){time.textContent=clock(length);time.title=tr('Длительность трека')}
    }).catch(()=>{})
   }
  },320)
@@ -30,7 +30,7 @@ function scopeRows(){
  return (scope.history?sessions:scope.keys).map(k=>byKey.get(k)).filter(Boolean)
 }
 function libraryTitle(){
- setText('section',scope?.name||'Медиатека');$('lists').classList.toggle('on',!!scope&&!scope.game);$('collections').classList.toggle('on',!!scope?.game);
+ setText('section',scope?.name||tr('Медиатека'));$('lists').classList.toggle('on',!!scope&&!scope.game);$('collections').classList.toggle('on',!!scope?.game);
  $('sort').hidden=!!scope;
 }
 function browseShelf(b){
@@ -87,15 +87,14 @@ function prepareQueue(t,why){
  persistLater()
 }
 function selectedTrack(t,why){
- resetLoop();
  if(!t)return;
  post('title',{text:(t.artist+' — '+t.title).slice(0,200)});
  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({artist:t.artist,title:t.title,album:gameKind});
  if(why==='resume'&&$('remember').checked){const pos=read('pos',{});if(pos.key===t.key)startAt=pos.time}
- $('queue').title=fmt(up.length)+' в очереди';
+ $('queue').title=fmt(up.length)+tr(' в очереди');
  if($('lineup').open)queueDraw();trackInStage()
 }
-function move(step,autoplay=!player.paused,auto=false){
+function move(step,autoplay=!player.paused||wantPlay,auto=false){
  if(!current||loading||exportView())return;
  let t,why='next';
  if(step<0){
@@ -119,9 +118,9 @@ function ended(){
  if($('autonext').checked)move(1,true,true)
 }
 function paintModes(){
- $('shuffle').classList.toggle('enabled',shuffle);$('shuffle').title=shuffle?'Вернуть порядок списка':'Перемешать очередь';
+ $('shuffle').classList.toggle('enabled',shuffle);$('shuffle').title=shuffle?tr('Вернуть порядок списка'):tr('Перемешать очередь');
  $('repeat').classList.toggle('enabled',repeat>0);$('repeat').classList.toggle('one',repeat===2);
- $('repeat').title=['Повтор выключен','Повтор списка','Повтор трека'][repeat];
+ $('repeat').title=[tr('Повтор выключен'),tr('Повтор списка'),tr('Повтор трека')][repeat];
 }
 on('repeat',()=>{repeat=(repeat+1)%3;store.repeat=repeat;paintModes();notify($('repeat').title)});
 on('shuffle',()=>{
@@ -132,7 +131,7 @@ on('shuffle',()=>{
  if(shuffle){
   const rest=order.filter(t=>t!==current&&!pending.includes(t));up=pending.concat(randomized(rest))
  }else up=pending.concat(tail.sort((a,b)=>rank(a)-rank(b)));
- paintModes();renderFollowing();persistLater();notify(shuffle?'Случайный порядок включён':'Треки по порядку')
+ paintModes();renderFollowing();persistLater();notify(shuffle?tr('Случайный порядок включён'):tr('Треки по порядку'))
 });
 function updateMedia(isPlaying){
  if(current&&isPlaying){
@@ -159,12 +158,12 @@ function control(icon,title,fn){
 function item(t,header=false){
  const line=el('div','row item'),pic=el('div','miniArt');
  pic.innerHTML=ico('disc');
- if(t.pics.length||t.scanArt){const img=el('img','');img.alt='';img.onerror=()=>img.remove();img.src='http://beats.localhost/thumb/'+version+'/'+t.id+'/'+(artIndex.get(t.id)||0);pic.append(img)}
+ if(t.pics.length||t.scanArt)pic.append(thumbnail(t,artIndex.get(t.id)||0))
  const label=el('div','grow');label.append(el('strong','el',t.title),el('small','el',t.artist));
  line.append(pic,label);if(header)line.classList.add('nowItem');return line
 }
 function queueDraw(){
- $('queueNow').replaceChildren(item(current,true));$('upcoming').textContent=up.length?'Дальше · '+fmt(up.length):'Очередь пуста';
+ $('queueNow').replaceChildren(item(current,true));$('upcoming').textContent=up.length?tr('Дальше · ')+fmt(up.length):tr('Очередь пуста');
  $('moreQueue').hidden=up.length<=queueLimit;$('clearQueue').hidden=!up.length;
  const pane=$('queueRows');const y=pane.scrollTop;pane.replaceChildren();
  function swap(i,j){
@@ -175,9 +174,9 @@ function queueDraw(){
   const line=item(t);line.querySelector('.grow').onclick=line.querySelector('.miniArt').onclick=()=>{
    up.splice(i,1);if(i<manual)manual--;pick(t,true,'next');follow(t)
   };
-  const top=control('up','Поднять',()=>swap(i,i-1)),down=control('down','Опустить',()=>swap(i,i+1));
+  const top=control('up',tr('Поднять'),()=>swap(i,i-1)),down=control('down',tr('Опустить'),()=>swap(i,i+1));
   top.disabled=i===0;down.disabled=i===up.length-1;
-  line.append(top,down,control('close','Убрать',()=>{up.splice(i,1);if(i<manual)manual--;queueDraw()}));
+  line.append(top,down,control('close',tr('Убрать'),()=>{up.splice(i,1);if(i<manual)manual--;queueDraw()}));
   pane.append(line)
  });
  pane.scrollTop=y;persistLater();renderFollowing()
@@ -200,7 +199,7 @@ $$('[data-act]').forEach(n=>n.onclick=()=>{
   case 'next':case 'queue':{
    const next=n.dataset.act==='next';
    const old=up.indexOf(t,manual);if(old!==-1)up.splice(old,1);
-   up.splice(next?0:manual,0,t);manual++;renderFollowing();persistLater();notify(next?'Дальше · '+t.title:'В очереди · '+t.title);break
+   up.splice(next?0:manual,0,t);manual++;renderFollowing();persistLater();notify(next?tr('Дальше · ')+t.title:tr('В очереди · ')+t.title);break
   }
   case 'list':showShelves([t]);break;
   case 'remove':scope.keys=scope.keys.filter(k=>k!==t.key);write('books',books);filter();break;
@@ -210,12 +209,12 @@ $$('[data-act]').forEach(n=>n.onclick=()=>{
 });
 function addTo(b){
  b.keys=[...new Set(b.keys.concat(addTargets.map(t=>t.key)))];write('books',books);
- $('shelves').close();if(scope===b)filter();notify('Добавлено в «'+b.name+'»')
+ $('shelves').close();if(scope===b)filter();notify(tr('Добавлено в «')+b.name+'»')
 }
 function showShelves(targets=[]){
  addTargets=targets;
  const add=targets.length>0;
- $('shelfTitle').textContent=add?'В плейлист · '+targets.length:'Плейлисты';
+ $('shelfTitle').textContent=add?tr('В плейлист · ')+targets.length:tr('Плейлисты');
  const pane=$('shelfRows');pane.replaceChildren();
  const group=(txt,group)=>{
   if(!group.length)return;
@@ -225,16 +224,16 @@ function showShelves(targets=[]){
    const go=el('button','grow');go.innerHTML=ico(b.history?'history':'list');
    go.append(el('span','grow el',b.name),el('span','qty',fmt((b.history?sessions:b.keys).length)));
    go.onclick=()=>add?addTo(b):browseShelf(b);line.append(go);
-   if(books.includes(b)&&!add)line.append(control('pencil','Изменить',()=>{
-    editing=b;$('newName').value=b.name;$('deleteList').textContent='Удалить плейлист';$('changeList').showModal()
+   if(books.includes(b)&&!add)line.append(control('pencil',tr('Изменить'),()=>{
+    editing=b;$('newName').value=b.name;$('deleteList').textContent=tr('Удалить плейлист');$('changeList').showModal()
    }));
    pane.append(line)
   }
  };
  if(!add)group('',[historyList]);
- group('Мои плейлисты',books);
- if(!add)group('Коллекции '+gameKind,sets);
- if(!books.length)pane.append(el('p','noBooks','Создай первый плейлист. Добавлять треки можно через меню ••• или правой кнопкой мыши.'));
+ group(tr('Мои плейлисты'),books);
+ if(!add)group(tr('Коллекции ')+gameKind,sets);
+ if(!books.length)pane.append(el('p','noBooks',tr('Создай первый плейлист. Добавлять треки можно через меню ••• или правой кнопкой мыши.')));
  $('listName').value='';if(!$('shelves').open)$('shelves').showModal()
 }
 on('lists',()=>showShelves());on('listMany',()=>showShelves([...selected]));
@@ -248,7 +247,7 @@ $('editList').onsubmit=e=>{
  editing.name=name;write('books',books);libraryTitle();$('changeList').close();showShelves()
 };
 on('deleteList',()=>{
- if($('deleteList').textContent==='Удалить плейлист'){$('deleteList').textContent='Подтвердить удаление';return}
+ if($('deleteList').textContent===tr('Удалить плейлист')){$('deleteList').textContent=tr('Подтвердить удаление');return}
  books=books.filter(b=>b!==editing);write('books',books);if(scope===editing)$('all').click();$('changeList').close();showShelves()
 });
 on('saveOpen',()=>{$('exportTrack').replaceChildren(item(current,true));$('downloads').showModal()});
@@ -258,33 +257,52 @@ function setSleep(val){
  $('sleep').classList.toggle('enabled',!!sleepAt);$('timer').close();timerLabel()
 }
 function timerLabel(){
- const txt=sleepAt>0?'Осталось '+clock(Math.max(0,(sleepAt-Date.now())/1000)):sleepAt===-1?'Пауза в конце трека':'Таймер выключен';
- $('remaining').textContent=txt;$('sleep').title=sleepAt?txt:'Таймер сна';$('noTimer').disabled=!sleepAt;
+ const txt=sleepAt>0?tr('Осталось ')+clock(Math.max(0,(sleepAt-Date.now())/1000)):sleepAt===-1?tr('Пауза в конце трека'):tr('Таймер выключен');
+ $('remaining').textContent=txt;$('sleep').title=sleepAt?txt:tr('Таймер сна');$('noTimer').disabled=!sleepAt;
  if(sleepAt>0&&Date.now()>=sleepAt){player.pause();wantPlay=false;setSleep(0)}
 }
-setInterval(timerLabel,1000);on('sleep',()=>{timerLabel();$('timer').showModal()});on('noTimer',()=>setSleep(0));
+setInterval(()=>{if(sleepAt||$('timer').open)timerLabel()},1000);on('sleep',()=>{timerLabel();$('timer').showModal()});on('noTimer',()=>setSleep(0));
 $$('[data-delay]').forEach(b=>b.onclick=()=>setSleep(b.dataset.delay));
 const themes={
- 'rose':['Сакура','#ff86af','#121116','#1b191f'],
+ 'rose':['Сакура','#ff91b5','#101014','#1b191f'],
  'iris':['Ирис','#b69aff','#12111b','#1c1929'],
  'sea':['Лагуна','#65dccb','#0d1418','#132228'],
  'coal':['Графит','#f0f0f3','#101113','#1c1d20'],
  'snow':['Фарфор','#a14375','#f5f4f7','#eeebf1'],
- 'auto':['Из обложки','#eaa480','#101115','#191a1f']
+ 'auto':['Из обложки','#eaa480','#101115','#191a1f'],
+ 'winter':['Новый год','#ff828b','#0b151d','#16242f'],
+ 'miku':['Мику','#50e5da','#091317','#11222b'],
+ 'teto':['Тето','#ff6279','#170e15','#281621']
 };
 let accentAuto='#ff87b1';
 function themeApply(){
  const key=store.theme||'rose',choice=themes[key]||themes.rose,light=key==='snow';
  const doc=document.documentElement;
+ if(doc.dataset.theme!==key)for(const button of $$('.brandMark'))button.replaceChildren(themeIcon(key));
  doc.dataset.theme=key;doc.dataset.shape=store.shape||'wide';
  doc.classList.toggle('light',light);
  for(const [k,v] of Object.entries({'--pink':key==='auto'?accentAuto:choice[1],'--base':choice[2],'--surface':choice[3]}))doc.style.setProperty(k,v);
- $$('[data-theme-key]').forEach(n=>n.classList.toggle('active',n.dataset.themeKey===key));
- $$('[data-shape]').forEach(n=>n.classList.toggle('chosen',n.dataset.shape===doc.dataset.shape));
- $('haze').hidden=!$('ambient').checked;$('spectrum').hidden=!$('spectrumToggle').checked
+ for(const b of $$('[data-theme-key]')){
+  const active=b.dataset.themeKey===key;
+  b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active))
+ }
+ for(const b of $$('[data-shape]')){
+  const active=b.dataset.shape===doc.dataset.shape;
+  b.classList.toggle('chosen',active);b.setAttribute('aria-pressed',String(active))
+ }
+ if(doc.dataset.shape==='vinyl'&&image.naturalWidth&&!image.hidden)drawLabel();
+ $('haze').hidden=!$('ambient').checked;$('spectrum').hidden=!$('spectrumToggle').checked;
+ window.dispatchEvent(new Event('aoi-display'))
+}
+function drawLabel(){
+ const pic=$('recordLabel');
+ const d=Math.min(image.naturalWidth,image.naturalHeight);
+ pic.getContext('2d',{willReadFrequently:true}).drawImage(image,(image.naturalWidth-d)/2,(image.naturalHeight-d)/2,d,d,0,0,pic.width,pic.height);
+ return pic
 }
 function artReady(){
  const ctx=$('sample').getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,32,24);
+ accentAuto=themes.auto[1];
  const a=ctx.getImageData(0,0,32,24).data;let best=0;
  for(let i=0;i<a.length;i+=4){
   const rgb=[a[i],a[i+1],a[i+2]],max=Math.max(...rgb),min=Math.min(...rgb),score=(max-min)*(.55+max/520);
@@ -292,18 +310,16 @@ function artReady(){
   const amount=Math.max(.35,Math.min(.62,(155-min)/235));
   accentAuto='rgb('+rgb.map(v=>Math.round(v+(255-v)*amount)).join(',')+')'
  }
+ ambientArt(a,accentAuto);
  if(store.theme==='auto')themeApply();
- if(navigator.mediaSession?.metadata){
-  const pic=document.createElement('canvas');pic.width=pic.height=384;
-  const d=Math.min(image.naturalWidth,image.naturalHeight);
-  pic.getContext('2d').drawImage(image,(image.naturalWidth-d)/2,(image.naturalHeight-d)/2,d,d,0,0,384,384);
-  navigator.mediaSession.metadata.artwork=[{src:pic.toDataURL('image/jpeg',.84),sizes:'384x384',type:'image/jpeg'}]
- }
+ const pic=drawLabel();
+ if(navigator.mediaSession?.metadata)navigator.mediaSession.metadata.artwork=[{src:pic.toDataURL('image/jpeg',.84),sizes:'256x256',type:'image/jpeg'}];
 }
 for(const [k,[name,color,bg,surf]] of Object.entries(themes)){
  const btn=el('button','swatch');btn.dataset.themeKey=k;
+ btn.classList.toggle('portrait',portraits.has(k));btn.style.setProperty('--swatch',color);
  const art=el('span','paint');art.style.background=k==='auto'?'linear-gradient(125deg,#d8769f,#908ae1,#74ceb9)':('linear-gradient(115deg,'+bg+' 48%,'+surf+' 49%)');
- art.style.color=color;art.innerHTML=ico('wave');btn.append(art,el('span','',name));
+ art.style.color=color;art.append(themeIcon(k));btn.append(art,el('span','caption',tr(name)));
  btn.onclick=()=>{store.theme=k;themeApply()};$('swatches').append(btn)
 }
 $$('[data-shape]').forEach(b=>b.onclick=()=>{store.shape=b.dataset.shape;themeApply()});
@@ -311,6 +327,7 @@ for(const k of ['remember','autonext','ambient','spectrumToggle']){
  $(k).checked=read(k,true);$(k).onchange=()=>{write(k,$(k).checked);themeApply()}
 }
 on('theme',()=>$('themes').showModal());
+onBrand();
 let pendingNext=false;
 function exportView(){return ['editor','downloads','viewer'].some(k=>$(k).open)}
 for(const id of ['editor','downloads','viewer'])$(id).addEventListener('close',()=>{
@@ -328,19 +345,19 @@ function markLoop(at,side){
  if(side==='a'||!side&&loopA===null){
   resetLoop();loopA=at;
   $('markA').hidden=false;$('markA').style.left=(at/player.duration*100)+'%';
-  notify('Начало фрагмента · '+clock(at)+'. Поставь вторую метку правым кликом или клавишей ]');return
+  notify(tr('Начало фрагмента · ')+clock(at)+tr('. Поставь вторую метку правым кликом или клавишей ]'));return
  }
  if(side==='b'||loopB===null){
   if(loopA===null)loopA=0;
-  if(Math.abs(at-loopA)<.4){notify('Выбери фрагмент длиннее 0,4 секунды');return}
+  if(Math.abs(at-loopA)<.4){notify(tr('Выбери фрагмент длиннее 0,4 секунды'));return}
   loopB=Math.max(at,loopA);loopA=Math.min(at,loopA);
   $('markA').hidden=$('markB').hidden=false;
   $('markA').style.left=loopA/player.duration*100+'%';$('markB').style.left=loopB/player.duration*100+'%';
   player.currentTime=loopA;clearInterval(loopTimer);
   loopTimer=setInterval(()=>{if(!player.paused&&(player.currentTime>=loopB||player.currentTime<loopA-.1))player.currentTime=loopA},24);
-  notify('Повтор '+clock(loopA)+' — '+clock(loopB)+' · Esc для отмены');return
+  notify(tr('Повтор ')+clock(loopA)+' — '+clock(loopB)+tr(' · Esc для отмены'));return
  }
- resetLoop();notify('Повтор фрагмента выключен')
+ resetLoop();notify(tr('Повтор фрагмента выключен'))
 }
 function pointerTime(e){const bounds=$('seek').getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientX-bounds.left)/bounds.width))*player.duration}
 $('seek').oncontextmenu=e=>{e.preventDefault();markLoop(pointerTime(e))};

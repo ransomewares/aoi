@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' http://beats.localhost blob: data:; media-src 'self' blob:; connect-src 'self' https://*.workers.dev https://lrclib.net http://beats.localhost http://ipc.localhost ipc: blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' http://beats.localhost https://a.ppy.sh https://osu.ppy.sh/images/layout/ blob: data:; media-src 'self' http://beats.localhost; connect-src 'self' https://*.workers.dev http://beats.localhost http://ipc.localhost ipc: blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>aoi</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css">
-<script defer src="stretch.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="player.js"></script><script defer src="window.js"></script><script defer src="sync.js"></script><script defer src="cloud.js"></script><script defer src="lyrics.js"></script><script defer src="connect.js"></script></head>
+<link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css"><link rel="stylesheet" href="design.css">
+<script defer src="stretch.js"></script><script defer src="locale.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="marks.js"></script><script defer src="player.js"></script><script defer src="window.js"></script><script defer src="sync.js"></script><script defer src="cloud.js"></script><script defer src="connect.js"></script><script defer src="design.js"></script></head>
 <body class="boot">
 <header data-tauri-drag-region>
- <div class="brand" data-tauri-drag-region><svg width="37" height="37" viewBox="0 0 40 40"><defs><linearGradient id="lg" x2="0.8" y2="1"><stop stop-color="#ff94b3"/><stop offset="1" stop-color="#fe438b"/></linearGradient></defs><rect width="40" height="40" fill="url(#lg)" rx="13"/><path fill="none" stroke="#1b101c" stroke-linecap="round" stroke-width="3.55" d="M9 18v5m5.5-10v14M20 9v22m5.5-16v11M31 17v4"/></svg>aoi</div>
+ <div class="brand" data-tauri-drag-region><button class="brandMark" title="Оформление"></button>aoi</div>
  <span class="divider"></span><button id="status" class="plain" title="Открыть папку osu!"><i></i><span id="sourceKind">Папка osu!</span><span data-icon="down"></span></button>
  <nav id="switchView"><button id="toLibrary" class="active" data-icon="stack">Медиатека</button><button id="toStage" data-icon="wave">Плеер</button></nav>
  <div class="grow" data-tauri-drag-region></div>
@@ -17,6 +17,7 @@
  <button class="icon" id="theme" data-icon="palette" title="Оформление"></button>
  <button class="icon" id="mini" data-icon="mini" title="Мини-плеер поверх окон (Ctrl M)"></button>
  <button class="icon" id="settings" data-icon="gear" title="Настройки"></button>
+ <button id="profileQuick" title="Профиль osu!" hidden><span class="avatar"></span></button>
  <div id="windowTools">
   <button id="winMin" title="Свернуть" aria-label="Свернуть"><svg viewBox="0 0 16 16"><path d="M2.5 8.5h11"/></svg></button>
   <button id="winMax" title="Развернуть" aria-label="Развернуть"><svg viewBox="0 0 16 16"><rect width="10.5" height="10.5" x="2.75" y="2.75" rx="1.7"/><path d="M5.5 4.5v-2h8v8h-2M2.5 5.5h8v8h-8z"/></svg></button>
@@ -42,10 +43,11 @@
   <div class="empty" id="empty" hidden><span data-icon="search"></span><strong></strong><p></p></div>
  </section>
  <section id="right">
-  <div id="haze"></div>
+  <div id="haze"><div class="bloom"></div><div class="bloom"></div></div>
   <div id="panel" hidden>
-   <div class="row cap"><span class="overline"><span data-icon="wave"></span>Сейчас играет</span><div class="grow"></div><button id="lyricsButton" aria-label="Текст песни" title="Текст песни (L)" class="icon" data-icon="lyrics"></button><button id="sleep" class="icon" data-icon="moon" title="Таймер сна"></button><button id="queue" class="plain" data-icon="queue">Очередь</button></div>
+   <div class="row cap"><span class="overline"><span data-icon="wave"></span>Сейчас играет</span><div class="grow"></div><button id="sleep" class="icon" data-icon="moon" title="Таймер сна"></button><button id="queue" class="plain" data-icon="queue">Очередь</button></div>
    <div id="artBox">
+    <div id="record" aria-hidden="true"><canvas id="recordLabel" width="256" height="256"></canvas></div>
     <div id="noBg"><span data-icon="disc"></span><span>Нет фона</span></div>
     <img id="image" crossorigin="anonymous" alt="Фон карты" draggable="false">
     <button id="expand" class="glass icon" title="Развернуть фон" data-icon="expand"></button>
@@ -78,6 +80,7 @@
   <div class="intro"><h2>Музыка<br>из osu!</h2><p>Треки, обложки и коллекции<br>из твоих карт в одном плеере.</p></div>
  </div>
  <div class="entryRight">
+  <div class="languagePick" id="entryLanguage"><button type="button" lang="ru" data-language="ru">Русский</button><button type="button" lang="en" data-language="en">English</button></div>
   <div class="row"><h2 class="grow" id="entryTitle">Выбери папку osu!</h2><button class="icon exit" id="dismissEntry" data-icon="close" title="Вернуться в плеер"></button></div>
   <p>Подойдёт папка игры, хранилище lazer или папка Songs классической версии.</p>
   <div id="pickError" hidden></div>
@@ -104,14 +107,14 @@
    </div>
 <p>MP3 сохраняется с исходной скоростью и без эффектов плеера. Стрелка рядом с кнопкой открывает выбор обложки.</p></dialog>
 <dialog id="themes"><div class="row bar"><h2 class="grow el">Оформление</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div id="swatches"></div>
-<h3>Обложка</h3><div id="shapes" class="row choices"><button data-shape="wide">Панорама</button><button data-shape="album">Квадрат</button><button data-shape="fit">Целиком</button></div>
+<h3>Обложка</h3><div id="shapes" class="row choices"><button data-shape="wide">Панорама</button><button data-shape="album">Квадрат</button><button data-shape="fit">Целиком</button><button data-shape="vinyl">Винил</button></div>
 <label class="setting">Подсветка в цвет обложки<input id="ambient" type="checkbox"></label>
 <label class="setting">Анимация спектра<input id="spectrumToggle" type="checkbox"></label>
 <canvas id="sample" width="32" height="24" hidden></canvas></dialog>
 <dialog id="timer"><div class="row bar"><h2 class="grow el">Таймер сна</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div class="choices row" id="delays"><button data-delay="15">15 мин</button><button data-delay="30">30 мин</button><button data-delay="60">1 час</button><button data-delay="end">До конца трека</button></div><div class="row"><p class="grow" id="remaining"></p><button class="plain" id="noTimer">Отключить</button></div></dialog>
 <dialog id="lineup"><div class="row bar"><h2 class="grow el">Очередь</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div id="queueNow"></div><div class="row subhead"><h3 class="grow" id="upcoming">Дальше</h3><button class="plain" id="clearQueue">Очистить</button></div><div id="queueRows" class="flow"></div><button id="moreQueue" class="plain">Показать ещё</button></dialog>
 <dialog id="shelves"><div class="row bar"><h2 class="grow el"><span id="shelfTitle">Плейлисты</span></h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div id="shelfRows" class="flow"></div><form id="createList" class="row field"><input required type="text" maxlength="70" id="listName" placeholder="Название плейлиста" autocomplete="off"><button type="submit" class="mini" data-icon="plus">Создать</button></form></dialog>
-<dialog id="changeList"><div class="row bar"><h2 class="grow el">Изменить плейлист</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><form class="row field" id="editList"><input type="text" required id="newName" maxlength="70"><button class="mini" type="submit">Сохранить</button></form><button id="deleteList" class="plain">Удалить плейлист</button><p>Файлы и карты останутся в osu!lazer.</p></dialog>
+<dialog id="changeList"><div class="row bar"><h2 class="grow el">Изменить плейлист</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><form class="row field" id="editList"><input type="text" required id="newName" maxlength="70"><button class="mini" type="submit">Сохранить</button></form><button id="deleteList" class="plain">Удалить плейлист</button><p>Файлы и карты останутся в osu!</p></dialog>
 <dialog id="effects"><div class="row bar"><h2 class="grow el">Звук</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div class="choices row" id="fxTabs"><button id="fxTab">Эффекты</button><button id="eqTab">Эквалайзер</button></div>
 <section id="rack">
 <div id="presets"></div>
@@ -140,26 +143,25 @@
   <form class="row" id="finishForm" hidden><input id="pin" inputmode="numeric" placeholder="Код из браузера" maxlength="8" autocomplete="one-time-code" pattern="[0-9]{8}" required><button class="mini" id="acceptPin">Подтвердить</button></form>
  </div>
  <div id="signedIn" hidden>
-  <div class="row identity"><span class="aoi-user" data-icon="user"></span><div class="grow"><strong id="accountName"></strong><small id="accountId"></small></div><button class="plain" id="logout">Выйти</button></div>
+  <div class="row identity"><span class="avatar"></span><div class="grow el"><strong id="accountName"></strong><small id="accountId"></small></div><button class="plain" id="logout">Выйти</button></div>
+  <div id="profileStats"><div><strong id="profileLikes"></strong><small>Избранное</small></div><div><strong id="profileLists"></strong><small>Плейлисты</small></div><div><strong id="profileTracks"></strong><small>Треки на устройстве</small></div></div>
   <button class="mini cloudMain" id="syncNow" data-icon="refresh">Синхронизировать</button>
  </div>
  <div id="cloudStatus" role="status"></div>
  <p class="cloudFooter">Сервер хранит имя и ID osu!, данные сеанса, ID треков, плейлисты, тему и формат обложки. Файлы, пути и история прослушивания остаются на устройстве.</p>
  <button class="plain" id="erase" hidden>Удалить облачный профиль</button>
 </dialog>
-<dialog id="lyrics">
- <div class="row bar"><div class="grow el"><h2 class="el" id="lyricsTitle">Текст песни</h2><small id="lyricsInfo"></small></div><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
- <div id="wordsPane"><div id="verse"></div></div>
- <div class="row wordsFoot"><button class="icon" id="wordsPlay" title="Воспроизвести или поставить на паузу" data-icon="play"></button><button class="plain" id="findWords" data-icon="search">LRCLIB</button><button class="plain" id="openWords" data-icon="folder">Открыть LRC</button><div class="grow"></div>
- <button class="icon" id="wordsMinus" title="Сдвинуть на 0,25 с назад">−</button><input id="offset" type="number" step="0.25" min="-3600" max="3600" value="0" aria-label="Сдвиг текста, секунд"><button class="icon" id="wordsPlus" title="Сдвинуть на 0,25 с вперёд">+</button></div>
-</dialog>
 <dialog id="prefs">
  <div class="row bar"><h2 class="grow">Настройки</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
- <button id="cloudOpen" class="row"><span class="aoi-user" data-icon="user"></span><span class="grow"><strong id="cloudLabel">Войти через osu!</strong><small id="cloudSub">Избранное, плейлисты и оформление</small></span><span data-icon="right"></span></button>
+ <button id="cloudOpen" class="row"><span class="avatar guest" data-icon="user"></span><span class="grow el"><strong id="cloudLabel">Войти через osu!</strong><small id="cloudSub">Избранное, плейлисты и оформление</small></span><span data-icon="right"></span></button>
+ <div class="row choices" id="prefTabs"><button data-page="general">Основные</button><button data-page="folders">Файлы</button><button data-page="keys">Клавиши</button></div>
+ <section id="general"><div class="setting"><span>Язык</span><div class="languagePick"><button lang="ru" data-language="ru">Русский</button><button lang="en" data-language="en">English</button></div></div>
  <label class="setting">Запоминать трек и позицию<input type="checkbox" id="remember"></label>
 <label class="setting">Автоматически играть следующий трек<input type="checkbox" id="autonext"></label>
 <label class="setting">При сворачивании скрывать окно в трей<input type="checkbox" id="tray"></label>
-<p>Пробел — пауза · ← → перемотка · ↑ ↓ треки · M звук · + и − громкость · Ctrl M мини-плеер · Ctrl K поиск. Правый клик по треку открывает меню. Правый клик по шкале времени задаёт границы повтора A–B. Клавиши [ и ] ставят метки, Esc снимает их.</p>
+<label class="setting">Плавные анимации<input type="checkbox" id="animateUI"></label>
+<label class="setting"><span>Аппаратное ускорение<small>После перезапуска · меньше нагрузка на процессор, больше расход памяти</small></span><input type="checkbox" id="hardware" disabled></label></section>
+ <section id="keys" hidden></section><section id="folders" hidden>
 <h3>Куда сохранять</h3>
  <div class="path row"><span class="grow" id="output"></span><button class="plain" id="changeFolder">Изменить</button></div>
  <p>Музыка, исходные фоны и баннеры попадут в отдельные подпапки. При совпадении имён добавится номер.</p>
@@ -169,7 +171,8 @@
 <label class="setting">Обновлять треки и коллекции автоматически<input type="checkbox" id="watch"></label>
  <div class="path row"><span class="grow" id="source"></span><button class="plain" id="changeSource">Изменить</button></div>
  <div class="row"><p id="sourceInfo" class="grow"></p><button id="auto" class="plain">Выбрать другую</button></div>
- <div class="footnote row">aoi 3.0 · Tauri &nbsp; · &nbsp; Музыка хранится локально<div class="grow"></div><button id="licenses">Лицензии</button></div>
+ </section>
+ <div class="footnote row">aoi 3.1<div class="grow"></div><button id="licenses">Лицензии</button></div>
 </dialog>
 <dialog id="credits"><div class="row bar"><h2 class="grow">Лицензии</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><pre id="legal"></pre></dialog>
 <dialog id="viewer"><img alt="Фон карты в полном размере" id="full"><button class="glass icon exit" data-icon="close" title="Закрыть"></button><button id="fullSave" class="mini" data-icon="download">Скачать фон</button></dialog>
@@ -183,5 +186,5 @@
 </dialog>
 <div id="task" class="pop" hidden><div class="grow"><strong id="job"></strong><div class="meter"><div id="jobProgress"></div></div></div><button class="plain" id="cancel">Отменить</button></div>
 <div id="toast" class="pop" hidden role="status"><span id="notice"></span><div class="grow" id="feedback"></div><button class="plain" id="reveal">Мои файлы</button><button class="icon" id="dismiss" data-icon="close" title="Закрыть"></button></div>
-<audio id="audio" preload="metadata"></audio>
+<audio id="audio" preload="metadata" crossorigin="anonymous"></audio>
 </body></html>

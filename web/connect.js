@@ -1,15 +1,17 @@
 'use strict';
-let gameKind='osu!lazer',justSelected=false,focusMode=false;
-const countName=(n,forms)=>forms[n%100>10&&n%100<15?2:n%10===1?0:n%10>=2&&n%10<=4?1:2];
-$('symbol').append(document.querySelector('.brand').cloneNode(true));
+let sourceError='',gameKind='osu!lazer',justSelected=false,focusMode=false;
+const countName=(n,forms)=>language==="en"?forms[n===1?0:2]:forms[n%100>10&&n%100<15?2:n%10===1?0:n%10>=2&&n%10<=4?1:2];
+const wordmark=document.querySelector('.brand').cloneNode(true);
+const symbol=el('span','brandMark');symbol.append(...wordmark.querySelector('.brandMark').childNodes);wordmark.querySelector('.brandMark').replaceWith(symbol);
+$('symbol').append(wordmark);
 function savePosition(){
  if(ready&&current&&Number.isFinite(player.currentTime))write('pos',{key:current.key,time:player.currentTime})
 }
 function sourceChoices(m){
  loading=false;$('loader').hidden=true;$('prefs').close();
  $('dismissEntry').hidden=!current;
- $('entryTitle').textContent=current?'Сменить папку':'Выбери папку osu!';
- $('pickError').hidden=!m.error;$('pickError').textContent=m.error||'';
+ $('entryTitle').textContent=current?tr('Сменить папку'):tr('Выбери папку osu!');
+ $('pickError').hidden=!m.error;$('pickError').textContent=localError(m.error)||'';sourceError=m.error||'';$('refresh').classList.remove('spinning');
  $('discovery').hidden=!m.candidates.length;$('places').replaceChildren();
  for(const place of m.candidates){
   const b=el('button','candidate');
@@ -17,7 +19,7 @@ function sourceChoices(m){
   label.append(el('strong','',place.kind),el('small','el',place.root));
   const symbol=el('span','sourceIcon');symbol.innerHTML=ico(place.kind==='osu!lazer'?'disc':'folder');
   b.append(symbol,label);b.title=place.root;
-  if(m.root===place.root){b.append(el('span','picked','Подключено'));b.onclick=()=>$('connect').close()}
+  if(m.root===place.root){b.append(el('span','picked',tr('Подключено')));b.onclick=()=>$('connect').close()}
   else{b.insertAdjacentHTML('beforeend',ico('right'));b.onclick=()=>connect(place.selection)}
   $('places').append(b)
  }
@@ -46,26 +48,26 @@ function renderGameLists(){
   const b=el('button','gameCard');
   const thumb=el('div','miniArt');thumb.innerHTML=ico('stack');
   if(t&&(t.pics.length||t.scanArt)){
-   const img=new Image();img.loading='lazy';img.alt='';img.onerror=()=>img.remove();img.src='http://beats.localhost/thumb/'+version+'/'+t.id+'/0';thumb.append(img)
+   thumb.append(thumbnail(t))
   }
   const lines=el('div','grow');
-  lines.append(el('strong','el',set.name||'Без названия'),el('small','el',n?fmt(n)+' '+countName(n,['трек','трека','треков']):'Нет доступных карт'));
+  lines.append(el('strong','el',set.name||tr('Без названия')),el('small','el',n?fmt(n)+' '+countName(n,[tr('трек'),tr('трека'),tr('треков')]):tr('Нет доступных карт')));
   b.append(thumb,lines);b.insertAdjacentHTML('beforeend',ico('right'));b.disabled=!n;
   b.title=set.name;
   b.onclick=()=>{$('gameLists').close();setStage(false);browseShelf(set)};
   pane.append(b)
  }
- if(!pane.children.length)pane.append(el('p','noBooks',sets.length?'Ничего не нашлось.':gameKind==='osu!stable'?'Коллекции не найдены. Проверь, что рядом с Songs есть collection.db.':'В этой библиотеке ещё нет коллекций.'))
+ if(!pane.children.length)pane.append(el('p','noBooks',sets.length?tr('Ничего не нашлось.'):gameKind==='osu!stable'?tr('Коллекции не найдены. Проверь, что рядом с Songs есть collection.db.'):tr('В этой библиотеке ещё нет коллекций.')))
 }
 $('findGameList').oninput=renderGameLists;
 on('collections',()=>{
- $('gameHeading').textContent='Коллекции '+gameKind+' · '+sets.length;
+ $('gameHeading').textContent=tr('Коллекции ')+gameKind+' · '+sets.length;
  $('findGameList').value='';renderGameLists();$('gameLists').showModal();$('gameResults').scrollTop=0
 });
-let peaks=null,analyzing=false,waitingWave=null,failedKey=null;
+let peaks=null,waveTimer=0,waveRequest=null,waveKey=-1;
 const inStage=()=>focusMode&&!document.body.classList.contains('compact');
 function trackInStage(){
- peaks=null;failedKey=null;waitingWave=null;paintWave();renderFollowing()
+ peaks=null;clearTimeout(waveTimer);waveRequest?.abort();waveKey=-1;paintWave();renderFollowing()
 }
 function renderFollowing(){
  if(!inStage())return;
@@ -78,7 +80,7 @@ function renderFollowing(){
   line.onkeydown=e=>{if(e.key==='Enter')line.click()};
   $('coming').append(line)
  }
- if(!up.length)$('coming').append(el('p','noBooks','Очередь пуста. Добавь треки из медиатеки.'))
+ if(!up.length)$('coming').append(el('p','noBooks',tr('Очередь пуста. Добавь треки из медиатеки.')))
 }
 function setStage(open){
  const changed=focusMode!==Boolean(open&&current);
@@ -86,67 +88,57 @@ function setStage(open){
  if(changed)motion($('panel'),[{opacity:.35,transform:'translateY(9px) scale(.989)'},{opacity:1,transform:'none'}],335);
  if(changed&&!focusMode)motion($('left'),[{opacity:.1,transform:'translateX(-12px)'},{opacity:1,transform:'none'}],315);
  document.body.classList.toggle('stage',focusMode);
+ $('toLibrary').setAttribute('aria-pressed',String(!focusMode));$('toStage').setAttribute('aria-pressed',String(focusMode));
  $('toLibrary').classList.toggle('active',!focusMode);$('toStage').classList.toggle('active',focusMode);
  if(focusMode){renderFollowing();requestWave();paintWave()}
  else{setTimeout(()=>{render(true);if(current)follow(current)},0)}
 }
 function changeView(open){
  if(!current||focusMode===open)return;
- if(!document.startViewTransition||matchMedia('(prefers-reduced-motion: reduce)').matches){setStage(open);return}
+ if(!document.startViewTransition||!canMove()){setStage(open);return}
  const transition=document.startViewTransition(()=>setStage(open));
  transition.ready.catch(()=>{});
 }
 on('toStage',()=>changeView(true));on('toLibrary',()=>changeView(false));on('allQueue',()=>$('queue').click());
 function requestWave(){
- if(!inStage()||!current||!ready||!player.duration||peaks||failedKey===token)return;
- if(player.duration>900)return;
- waitingWave={n:token,url:blobUrl};
- if(!analyzing)analyze()
-}
-async function analyze(){
- analyzing=true;
- while(waitingWave){
-  const {n,url}=waitingWave;waitingWave=null;
+ if(document.hidden||!inStage()||!current||!ready||!player.duration||peaks||waveKey===token||player.duration>900)return;
+ clearTimeout(waveTimer);
+ const n=token,v=version,t=current;
+ // Wait until skipping settles. The native decoder is cancelled when a new track starts.
+ waveTimer=setTimeout(async()=>{
+  if(!inStage()||n!==token||v!==version||waveKey===n)return;
+  waveKey=n;waveRequest=new AbortController();
   try{
-   if(!inStage()||n!==token)continue;
-   const source=await (await fetch(url)).arrayBuffer();
-   if(n!==token||source.byteLength>90000000)continue;
-   const ctx=new OfflineAudioContext(1,1,12000);
-   const music=await ctx.decodeAudioData(source);
-   if(n!==token)continue;
-   const samples=music.getChannelData(0),values=new Float32Array(850);
-   let max=0;
-   for(let i=0;i<values.length;i++){
-    const from=Math.floor(i*samples.length/values.length),to=Math.floor((i+1)*samples.length/values.length);
-    let sum=0;
-    for(let k=from;k<to;k+=6)sum+=samples[k]*samples[k];
-    values[i]=Math.pow(sum/Math.max(1,(to-from)/6),.32);max=Math.max(max,values[i])
-   }
-   peaks=values.map(x=>Math.pow(x/Math.max(.00001,max),2));paintWave()
-  }catch{if(n===token)failedKey=n}
- }
- analyzing=false
+   const r=await fetch('http://beats.localhost/wave/'+v+'/'+t.id,{signal:waveRequest.signal});
+   if(!r.ok||n!==token)return;
+   const values=await r.json();
+   if(n!==token||values.length!==850)return;
+   peaks=Float32Array.from(values,x=>x/255);paintWave()
+  }catch{/* The normal seek bar still works for formats with no waveform. */}
+ },350)
 }
 function paintWave(){
- if(!inStage())return;
+ if(!inStage()||document.hidden)return;
  const c=$('waveform'),w=c.clientWidth,h=c.clientHeight;
  if(!w||!h)return;
  const scale=Math.min(2,window.devicePixelRatio);
- c.width=w*scale;c.height=h*scale;
- const cx=c.getContext('2d');cx.scale(scale,scale);
+ const px=Math.round(w*scale),py=Math.round(h*scale);
+ if(c.width!==px||c.height!==py){c.width=px;c.height=py}
+ const cx=c.getContext('2d',{willReadFrequently:true});
+ cx.setTransform(scale,0,0,scale,0,0);cx.clearRect(0,0,w,h);
  const p=Number($('seek').value)/1000;
- const stroke=getComputedStyle(c).color;
+ const stroke=getComputedStyle(c).color,accent=getComputedStyle(c).getPropertyValue('--pink').trim();
  const bars=Math.floor(w/4.5);
  cx.fillStyle=stroke;
  for(let i=0;i<bars;i++){
   const start=Math.floor(i*850/bars),end=Math.ceil((i+1)*850/bars);
   let amp=0;if(peaks)for(let k=start;k<end;k++)amp=Math.max(amp,peaks[k]||0);
   const height=Math.max(4,amp*(h-5));
-  cx.globalAlpha=i/bars<p?1:.27;
+  cx.fillStyle=i/bars<p?accent:stroke;cx.globalAlpha=i/bars<p?1:.22;
   if(!peaks){cx.fillRect(i*w/bars,h/2-2,w/bars+1,4);continue}
   cx.beginPath();cx.roundRect(i*w/bars,(h-height)/2,w/bars-1.6,height,1.35);cx.fill()
  }
- cx.globalAlpha=1;cx.fillRect(Math.floor(p*(w-2)),1,2,h-2)
+ cx.fillStyle=accent;cx.globalAlpha=1;cx.fillRect(Math.floor(p*(w-2)),1,2,h-2)
 }
 new ResizeObserver(()=>{if(inStage()){renderFollowing();requestWave();paintWave()}}).observe($('waveform'));
 player.addEventListener('timeupdate',paintWave);player.addEventListener('loadedmetadata',requestWave);
@@ -155,7 +147,7 @@ $('themes').addEventListener('close',paintWave);
 $('watch').checked=read('watch',true);
 $('watch').onchange=()=>write('watch',$('watch').checked);
 function checkLibrary(){
- if($('watch').checked&&!loading&&!saving&&current&&!document.querySelector('dialog[open]'))post('check')
+ if(!document.hidden&&$('watch').checked&&!loading&&!saving&&current&&!document.querySelector('dialog[open]'))post('check')
 }
 setInterval(checkLibrary,30000);
 async function applyChanges(nextVersion){
@@ -183,10 +175,10 @@ async function applyChanges(nextVersion){
    sortRows();scrollEl.scrollTop=y;render(true);
    showArt();renderFollowing();paintHeart();persistLater();
   }
-  $('sourceInfo').textContent=fmt(db.sets)+' наборов карт · '+fmt(rows.filter(t=>t.hasAudio).length)+' аудиозаписей · '+fmt(sets.length)+' коллекций';
+  sourceSummary(db.sets);
   if($('gameLists').open)renderGameLists();
   if($('lineup').open)queueDraw();
-  if(oldCount!==rows.length||oldSets!==sets.length)notify('Медиатека обновлена · '+fmt(rows.length)+' записей')
- }catch{notify('Не удалось обновить библиотеку. Нажми F5 для повторной загрузки.',true)}
+  if(oldCount!==rows.length||oldSets!==sets.length)notify(tr('Медиатека обновлена · ')+fmt(rows.length)+tr(' записей'))
+ }catch{notify(tr('Не удалось обновить библиотеку. Нажми F5 для повторной загрузки.'),true)}
 }
-connected.then(()=>post('load')).catch(e=>failed(String(e)));
+document.addEventListener('DOMContentLoaded',()=>connected.then(()=>post('load')).catch(e=>failed(String(e))),{once:true});

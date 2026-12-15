@@ -26,18 +26,20 @@ globalThis.fetch=async (url,opts)=>{
  return Response.json({id:uid,username:'test'})
 }
 const hex=b=>Buffer.from(b).toString('hex')
-async function login(){
+async function login(lang='ru'){
  const verifier=hex(crypto.getRandomValues(new Uint8Array(32)))
  const challenge=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)))
- const start=await run('/oauth/start?challenge='+challenge)
+ const start=await run('/oauth/start?challenge='+challenge+'&lang='+lang)
  const next=new URL(start.headers.get('Location'))
  assert.equal(next.searchParams.get('scope'),'identify')
  assert.equal(next.searchParams.get('client_id'),'42')
  const cb='/oauth/callback?code=fake-code&state='+next.searchParams.get('state')
  assert.equal((await run(cb)).status,400)
- const cookie={Cookie:start.headers.get('Set-Cookie').split(';')[0]}
+ const cookie={Cookie:start.headers.getSetCookie().map(s=>s.split(';')[0]).join('; ')}
  const reply=await run(cb,'GET','',null,cookie)
  const html=await reply.text()
+ assert.equal(reply.headers.get('Content-Language'),lang)
+ if(lang==='en')assert.match(html,/Enter this code only in your aoi player/)
  assert.equal((await run(cb,'GET','',null,cookie)).status,400)
  if(failAt){
   assert.equal(reply.status,502)
@@ -54,7 +56,7 @@ async function login(){
  assert.equal((await run('/v1/finish','POST','',{verifier,pin})).status,401)
  return data.token
 }
-const endpoint='/v1/profile',profile={likes:['s1','s456'],books:[{id:'abcdefgh',name:'one',keys:['s1']}],theme:'rose',shape:'wide'}
+const endpoint='/v1/profile',profile={likes:['s1','s456'],books:[{id:'abcdefgh',name:'one',keys:['s1']}],theme:'teto',shape:'vinyl'}
 for(const [id,secret,idOK,secretOK] of [
  [' 42\n',' fixture ',true,true],['','fixture',false,true],['42','   ',true,false],['bad','fixture',false,true],['42','42',true,false]
 ]){
@@ -70,7 +72,7 @@ assert.equal((await run(endpoint)).status,401)
 assert.equal((await run(endpoint,'PUT',token,profile,{'If-Match':'0'})).status,200)
 assert.equal((await run(endpoint,'PUT',token,profile,{'If-Match':'0'})).status,409)
 assert.equal((await run(endpoint,'PUT',token,{...profile,root:'private'},{'If-Match':'1'})).status,422)
-const second=await login()
+const second=await login('en')
 assert.deepEqual((await (await run(endpoint,'GET',second)).json()).profile,profile)
 uid=202
 const other=await login()

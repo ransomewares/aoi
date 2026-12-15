@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 mod desktop;
 mod library;
+mod streaming;
 use anyhow::{bail, ensure, Context, Result};
 use library::Library;
 use serde_json::{json, Value};
@@ -34,6 +35,15 @@ struct Frame {
     tray: AtomicBool,
     name: MenuItem<tauri::Wry>,
     play: MenuItem<tauri::Wry>,
+    navigation: [MenuItem<tauri::Wry>; 4],
+}
+fn play_label(playing: bool, english: bool) -> &'static str {
+    match (playing, english) {
+        (true, true) => "Pause",
+        (true, false) => "Пауза",
+        (false, true) => "Play",
+        (false, false) => "Слушать",
+    }
 }
 fn toggle_mini(app: &AppHandle, win: &WebviewWindow, frame: &Frame) -> Result<()> {
     let mut bounds = frame.mini.lock().unwrap();
@@ -75,12 +85,24 @@ fn dispatch(app: &AppHandle, msg: Value) -> Result<()> {
     let frame = app.state::<Frame>();
     match op {
         "mini" => toggle_mini(app, &win, &frame)?,
+        "background" => desktop::background(&win, msg["hidden"] == true),
         "tray" => frame.tray.store(msg["value"] == true, Ordering::Release),
-        "state" => frame.play.set_text(if msg["playing"] == true {
-            "Пауза"
-        } else {
-            "Слушать"
-        })?,
+        "state" | "language" => {
+            let english = msg["language"] == "en";
+            frame
+                .play
+                .set_text(play_label(msg["playing"] == true, english))?;
+            if op == "language" {
+                let labels = if english {
+                    ["Previous", "Next", "Open aoi", "Quit"]
+                } else {
+                    ["Предыдущий", "Следующий", "Открыть aoi", "Выйти"]
+                };
+                for (item, label) in frame.navigation.iter().zip(labels) {
+                    item.set_text(label)?;
+                }
+            }
+        }
         "title" => {
             let title = msg["text"].as_str().unwrap_or("aoi").replace('\0', "");
             win.set_title(&format!("{title}  •  aoi"))?;
@@ -198,6 +220,7 @@ fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Er
         tray: false.into(),
         name,
         play,
+        navigation: [prev, next, show, exit],
     });
     let win = app.get_webview_window("main").unwrap();
     if let Some(m) = win.current_monitor()? {
@@ -234,29 +257,46 @@ fn main() {
         .manage(Library::new())
         .register_asynchronous_uri_scheme_protocol("beats", |ctx, request, responder| {
             let app = ctx.app_handle().clone();
-            tauri::async_runtime::spawn_blocking(move || {
-                let result = if request.method() == "GET" {
-                    app.state::<Library>().resource(request.uri().path())
+            tauri::async_runtime::spawn(async move {
+                // Queue CPU-heavy work before dispatching to the blocking thread pool.
+                // Playback never waits behind artwork or waveform generation.
+                static ART: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+                static WAVE: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+                let path = request.uri().path();
+                let permit = if path.starts_with("/thumb/") || path.starts_with("/image/") {
+                    ART.acquire().await.ok()
+                } else if path.starts_with("/wave/") {
+                    WAVE.acquire().await.ok()
                 } else {
-                    Err(anyhow::anyhow!("GET"))
+                    None
                 };
-                let (status, mime, data) = match result {
-                    Ok((mime, data)) => (200, mime, data),
-                    Err(_) => (404, "text/plain", Vec::new()),
-                };
-                responder.respond(
+                let result = tauri::async_runtime::spawn_blocking(move || {
+                    let _permit = permit;
+                    let lib = app.state::<Library>();
+                    streaming::respond(&lib, &request)
+                })
+                .await;
+                let mut response = result.ok().and_then(Result::ok).unwrap_or_else(|| {
                     tauri::http::Response::builder()
-                        .status(status)
-                        .header("Access-Control-Allow-Origin", "http://tauri.localhost")
-                        .header("Content-Type", mime)
-                        .header("X-Content-Type-Options", "nosniff")
-                        .header("Cache-Control", "no-store")
-                        .body(data)
-                        .unwrap(),
-                )
+                        .status(404)
+                        .body(Vec::new())
+                        .unwrap()
+                });
+                let headers = response.headers_mut();
+                headers.insert(
+                    "Access-Control-Allow-Origin",
+                    "http://tauri.localhost".parse().unwrap(),
+                );
+                headers.insert("X-Content-Type-Options", "nosniff".parse().unwrap());
+                headers.insert("Cache-Control", "no-store".parse().unwrap());
+                responder.respond(response)
             });
         })
-        .invoke_handler(tauri::generate_handler![message, desktop::account])
+        .invoke_handler(tauri::generate_handler![
+            message,
+            desktop::account,
+            desktop::hardware
+        ])
         .on_window_event(|w, event| match event {
             WindowEvent::CloseRequested { api, .. } => {
                 let lib = w.state::<Library>();
@@ -289,5 +329,20 @@ fn main() {
             }
         }
     });
-    builder.run(tauri::generate_context!()).expect("aoi");
+    let mut context = tauri::generate_context!();
+    if !desktop::hardware_enabled() {
+        if let Some(window) = context
+            .config_mut()
+            .app
+            .windows
+            .iter_mut()
+            .find(|w| w.label == "main")
+        {
+            window
+                .additional_browser_args
+                .get_or_insert_with(String::new)
+                .push_str(" --disable-gpu");
+        }
+    }
+    builder.run(context).expect("aoi");
 }
