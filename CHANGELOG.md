@@ -12,12 +12,30 @@
 
 <!-- Следующую правку опиши здесь. Для релиза перенеси готовые пункты в раздел с номером версии. -->
 
+## 3.5.0 · Между треками
+
+*15 декабря 2026*
+
+Загляни в **Настройки → Звук**. Для начала попробуй кроссфейд на четыре секунды. Пока одна песня затихает, следующая вступает со своей скоростью и эффектами.
+
 ### Добавлено
 
 - **Умное перемешивание** разносит песни одного исполнителя и отдаёт предпочтение трекам, которых давно не было в истории. Поставленные вручную песни сохраняют место в начале очереди.
 - **Выравнивание громкости** уменьшает перепады между песнями. **Пропуск тишины** убирает паузы по краям записи и оставляет паузы внутри неё.
 - **Кроссфейд** плавно сводит соседние треки. Длительность перехода можно настроить от 1 до 12 секунд в разделе **Настройки → Звук**.
 - **aoi Wrapped** собирает личную статистику и карточки с любимыми песнями и исполнителями. Данные остаются на устройстве.
+
+Открой **Плейлисты → aoi Wrapped** и выбери неделю, 30 дней, текущий год или всё время. Статистика начинается с первого прослушивания в 3.5.0. Карточку можно скопировать или скачать в PNG.
+
+<details>
+<summary><b>English · Between tracks</b></summary>
+
+- **Smart shuffle** spaces out artists and recent songs. Manually queued tracks keep their priority.
+- **Volume normalization** evens out differences between songs. **Skip silence** trims quiet padding at the start and end while preserving pauses within a song.
+- Set **Crossfade** to 1–12 seconds under **Settings → Sound**. Each track keeps its own speed and effects. Set it to zero to switch it off.
+- Find **aoi Wrapped** in Playlists. Explore listening time, active days, top songs and artists over 7 days, 30 days, this year or all time. Copy or save a square PNG. Stats start with this release and stay on this device.
+
+</details>
 
 ## 3.4.0 · Звук на экспорт
 
