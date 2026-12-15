@@ -314,10 +314,17 @@ const themes={
  'miku':['Мику','#50e5da','#091317','#11222b'],
  'teto':['Тето','#ff6279','#170e15','#281621']
 };
-let accentAuto='#ff87b1';
+let accentAuto='#ff87b1',paletteFrame=0,artworkTimer=0;
 function themeApply(){
  const key=store.theme||'rose',choice=themes[key]||themes.rose,light=key==='snow';
  const doc=document.documentElement;
+ // Change all inherited colors together, without repainting every row for each frame.
+ if(doc.dataset.theme&&(doc.dataset.theme!==key||(key==='auto'&&doc.style.getPropertyValue('--pink')!==accentAuto))){
+  doc.classList.add('recoloring');cancelAnimationFrame(paletteFrame);
+  paletteFrame=requestAnimationFrame(()=>{
+   paletteFrame=requestAnimationFrame(()=>doc.classList.remove('recoloring'))
+  })
+ }
  if(doc.dataset.theme!==key)for(const button of $$('.brandMark'))button.replaceChildren(themeIcon(key));
  doc.dataset.theme=key;doc.dataset.shape=store.shape||'wide';
  doc.classList.toggle('light',light);
@@ -330,18 +337,31 @@ function themeApply(){
   const active=b.dataset.shape===doc.dataset.shape;
   b.classList.toggle('chosen',active);b.setAttribute('aria-pressed',String(active))
  }
- if(doc.dataset.shape==='vinyl'&&image.naturalWidth&&!image.hidden)drawLabel();
  $('haze').hidden=!$('ambient').checked;$('spectrum').hidden=!$('spectrumToggle').checked;
  window.dispatchEvent(new Event('aoi-display'))
 }
-function drawLabel(){
- const pic=$('recordLabel');
- const d=Math.min(image.naturalWidth,image.naturalHeight);
- pic.getContext('2d',{willReadFrequently:true}).drawImage(image,(image.naturalWidth-d)/2,(image.naturalHeight-d)/2,d,d,0,0,pic.width,pic.height);
- return pic
-}
-function artReady(){
- const ctx=$('sample').getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,32,24);
+async function artReady(blob,rev){
+ // Drawing a large HTMLImageElement to a CPU canvas may synchronously decode it again.
+ // Let WebView2 resize the compressed source asynchronously before reading any pixels.
+ const w=image.naturalWidth,h=image.naturalHeight;
+ const scale=Math.min(1,256/Math.min(w,h),768/Math.max(w,h));
+ let bitmap;
+ try{
+  bitmap=await createImageBitmap(blob,{
+   resizeWidth:Math.max(1,Math.round(w*scale)),resizeHeight:Math.max(1,Math.round(h*scale))
+  })
+ }catch{
+  // Some image codecs may be supported only by the image element.
+  if(rev!==artRevision)return
+ }
+ if(rev!==artRevision){bitmap?.close();return}
+ const source=bitmap||image,sw=bitmap?.width||w,sh=bitmap?.height||h,d=Math.min(sw,sh);
+ const ctx=$('sample').getContext('2d',{willReadFrequently:true});
+ const pic=$('recordLabel'),label=pic.getContext('2d',{willReadFrequently:true});
+ ctx.clearRect(0,0,32,24);ctx.drawImage(source,0,0,32,24);
+ label.clearRect(0,0,pic.width,pic.height);
+ label.drawImage(source,(sw-d)/2,(sh-d)/2,d,d,0,0,pic.width,pic.height);
+ bitmap?.close();
  accentAuto=themes.auto[1];
  const a=ctx.getImageData(0,0,32,24).data;let best=0;
  for(let i=0;i<a.length;i+=4){
@@ -352,8 +372,19 @@ function artReady(){
  }
  ambientArt(a,accentAuto);
  if(store.theme==='auto')themeApply();
- const pic=drawLabel();
- if(navigator.mediaSession?.metadata)navigator.mediaSession.metadata.artwork=[{src:pic.toDataURL('image/jpeg',.84),sizes:'256x256',type:'image/jpeg'}];
+ const meta=navigator.mediaSession?.metadata;
+ if(!meta)return;
+ const valid=()=>rev===artRevision&&navigator.mediaSession?.metadata===meta;
+ // Keep Windows media controls up to date without encoding JPEGs during the crossfade.
+ artworkTimer=setTimeout(()=>{
+  if(!valid())return;
+  pic.toBlob(blob=>{
+   if(!blob||!valid())return;
+   const reader=new FileReader();
+   reader.onload=()=>{if(valid())meta.artwork=[{src:reader.result,sizes:'256x256',type:'image/jpeg'}]};
+   reader.readAsDataURL(blob)
+  },'image/jpeg',.84)
+ },390);
 }
 for(const [k,[name,color,bg,surf]] of Object.entries(themes)){
  const btn=el('button','swatch');btn.dataset.themeKey=k;

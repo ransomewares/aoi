@@ -32,7 +32,7 @@ header .brand,#symbol .brand{font-size:27px;font-weight:800;letter-spacing:-1.55
 #windowTools .i{pointer-events:none}
 #toast{bottom:auto;top:calc(var(--head) + 10px);box-shadow:0 12px 40px #0004}
 .compact #toast{top:50px;bottom:auto}
-@keyframes rise{from{opacity:0;translate:0 8px;scale:.983}to{opacity:1;translate:0 0;scale:1}}
+@keyframes rise{from{opacity:0;translate:0 9px}to{opacity:1;translate:0 0}}
 @keyframes shade{from{opacity:0}to{opacity:1}}
 @keyframes ink{from{opacity:.15;scale:.92}to{opacity:1;scale:1}}
 @media(prefers-reduced-motion:no-preference){
@@ -57,11 +57,3 @@ header .brand,#symbol .brand{font-size:27px;font-weight:800;letter-spacing:-1.55
 #cloudStatus{color:var(--pink);margin:14px 0;font-size:13px}
 #cloud .cloudFooter{padding-top:12px;border-top:1px solid var(--stroke);margin-bottom:0;font-size:12px}
 #erase{margin-top:12px;color:var(--muted);font-size:12px;text-align:left;padding-left:0}
-@media(prefers-reduced-motion:no-preference){
- #artBox{view-transition-name:aoi-art}
- header{view-transition-name:aoi-header}
- ::view-transition-group(aoi-art){animation-duration:.42s;animation-timing-function:cubic-bezier(.22,.8,.24,1)}
- ::view-transition-image-pair(aoi-art){border-radius:20px;overflow:hidden}
- ::view-transition-old(aoi-art),::view-transition-new(aoi-art){height:100%;width:100%;object-fit:cover;animation-duration:.34s}
- ::view-transition-old(root),::view-transition-new(root){animation-duration:.24s}
-}

@@ -1,5 +1,5 @@
 'use strict';
-// A single motion preference covers CSS, Web Animations and view transitions.
+// A single motion preference covers CSS and Web Animations.
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const motionSetting=$('animateUI');
 function applyMotion(){
@@ -20,6 +20,7 @@ async function setHardware(enabled=null){
  accelerator.disabled=true;
  try{
   accelerator.checked=await window.__TAURI__.core.invoke('hardware',{enabled});
+  if(enabled===null)document.documentElement.classList.toggle('software',!accelerator.checked);
   accelerator.disabled=false
  }catch{
   if(enabled===null)return;
@@ -33,15 +34,14 @@ setHardware();
 function revealArt(old,next){
  const box=$('artBox');
  for(const item of box.querySelectorAll('.leaving'))if(item!==old)item.remove();
- const keep=canMove()&&old.naturalWidth&&!old.hidden;
- if(!keep)old.remove();
- if(!canMove())return;
- // Retain the previous decoded cover until its replacement has fully arrived.
- motion(next,[{opacity:0,scale:'1.026'},{opacity:1,scale:'1'}],500);
- if(keep){
-  const fade=old.animate([{opacity:1},{opacity:0}],{id:'aoi-fade',duration:490,easing:'ease-in',fill:'forwards'});
-  fade.oncancel=fade.onfinish=()=>old.remove()
- }
+ motions.get(old)?.cancel();
+ const fade=motion(next,[{opacity:0},{opacity:1}],360);
+ if(!fade||!old.naturalWidth||old.hidden){old.remove();return}
+ // Transparent edges and letterboxing need the previous image to fade out too.
+ if(['wide','fit'].includes(document.documentElement.dataset.shape)){
+  const leave=motion(old,[{opacity:1},{opacity:0}],360);
+  leave.oncancel=leave.onfinish=()=>old.remove()
+ }else fade.oncancel=fade.onfinish=()=>old.remove()
 }
 function ambientArt(data,color){
  const haze=$('haze');
@@ -124,21 +124,13 @@ window.addEventListener('aoi-language',()=>{
  $('toast').hidden=true
 });
 
-// Avoid reanimating virtual rows whenever the list scrolls or duration metadata arrives.
-function enterRows(pane){
- if(!canMove()||!pane.clientHeight)return;
- const viewport=pane.getBoundingClientRect();
- let index=0;
- for(const node of pane.children){
-  if(index===7)break;
-  const r=node.getBoundingClientRect();
-  if(r.bottom<viewport.top||r.top>viewport.bottom)continue;
-  node.animate([{opacity:0,translate:'0 7px'},{opacity:1,translate:'0 0'}],
-    {id:'aoi-motion',duration:270,delay:24*index++,easing:'cubic-bezier(.2,.8,.24,1)',fill:'backwards'})
- }
+// Animate the viewport once. Recycled rows can change songs while a transition runs.
+function enterLibrary(){
+ if(!focusMode&&!document.documentElement.classList.contains('software'))
+  motion(scrollEl,[{opacity:.5,transform:'translateY(7px)'},{opacity:1,transform:'none'}],230)
 }
-for(const id of ['all','faves','toLibrary'])$(id).addEventListener('click',()=>requestAnimationFrame(()=>enterRows($('list'))));
-window.addEventListener('aoi-ready',()=>requestAnimationFrame(()=>enterRows($('list'))));
+for(const id of ['all','faves'])$(id).addEventListener('click',enterLibrary);
+window.addEventListener('aoi-ready',enterLibrary);
 $('fxTab').addEventListener('click',()=>motion($('rack'),[{opacity:.25,translate:'-8px'},{opacity:1,translate:'0'}],230));
 $('eqTab').addEventListener('click',()=>motion($('eqRack'),[{opacity:.25,translate:'8px'},{opacity:1,translate:'0'}],230));
 for(const id of ['shuffle','repeat','prev','next','mute','play'])$(id).addEventListener('click',()=>{

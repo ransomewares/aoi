@@ -151,7 +151,7 @@ const english = {
  "При сворачивании скрывать окно в трей": "Minimize to system tray",
  "Плавные анимации": "Smooth animations",
  "Аппаратное ускорение": "Hardware acceleration",
- "После перезапуска · меньше нагрузка на процессор, больше расход памяти": "After restart · lower CPU usage, higher memory usage",
+ "После перезапуска · плавнее анимации, выше расход памяти": "After restart · smoother animations, higher memory usage",
  "Не удалось сохранить настройку графики.": "Could not save your graphics preference.",
  "Куда сохранять": "Download folder",
  "Изменить": "Change",

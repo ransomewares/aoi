@@ -74,39 +74,45 @@ function trackInStage(){
 }
 function renderFollowing(){
  if(!inStage()||$('lineup').open)return;
- for(const line of [...$('coming').children])discardItem(line);
- const count=Math.max(1,Math.min(5,Math.floor(($('coming').clientHeight+3)/50)));
- for(const [i,t] of up.slice(0,count).entries()){
-  const line=item(t);line.setAttribute('role','button');line.tabIndex=0;
-  line.append(el('time','',t.duration?clock(t.duration):t.seconds?'≈ '+clock(t.seconds):''));
+ const pane=$('coming'),count=Math.max(1,Math.min(5,Math.floor((pane.clientHeight+3)/50)));
+ const tracks=up.slice(0,count);
+ while(pane.children.length>tracks.length)discardItem(pane.lastElementChild);
+ if(!tracks.length){pane.append(el('p','noBooks',tr('Очередь пуста. Добавь треки из медиатеки.')));return}
+ for(const [i,t] of tracks.entries()){
+  const prev=pane.children[i],index=artIndex.get(t.id)||0;
+  const time=t.duration?clock(t.duration):t.seconds?'≈ '+clock(t.seconds):'';
+  if(prev?.song===t&&prev.artIndex===index){
+   if(prev.lastChild.textContent!==time)prev.lastChild.textContent=time;
+   continue
+  }
+  const line=item(t);line.song=t;line.artIndex=index;
+  line.setAttribute('role','button');line.tabIndex=0;
+  line.append(el('time','',time));
   line.onclick=()=>{up.splice(i,1);if(i<manual)manual--;pick(t,true,'next');follow(t)};
   line.onkeydown=e=>{if(e.key==='Enter')line.click()};
-  $('coming').append(line)
+  pane.insertBefore(line,prev||null);discardItem(prev)
  }
- if(!up.length)$('coming').append(el('p','noBooks',tr('Очередь пуста. Добавь треки из медиатеки.')))
 }
 function setStage(open){
- const changed=focusMode!==Boolean(open&&current);
- focusMode=open&&!!current;
- if(changed)motion($('panel'),[{opacity:.35,transform:'translateY(9px) scale(.989)'},{opacity:1,transform:'none'}],335);
- if(changed&&!focusMode)motion($('left'),[{opacity:.1,transform:'translateX(-12px)'},{opacity:1,transform:'none'}],315);
+ const next=!!(open&&current);
+ if(focusMode===next)return;
+ // Commit before animating. Revisiting a view cannot be overtaken by a pending snapshot.
+ focusMode=next;
  document.body.classList.toggle('stage',focusMode);
  $('toLibrary').setAttribute('aria-pressed',String(!focusMode));$('toStage').setAttribute('aria-pressed',String(focusMode));
  $('toLibrary').classList.toggle('active',!focusMode);$('toStage').classList.toggle('active',focusMode);
  if(focusMode)renderFollowing();
  else{
   for(const line of [...$('coming').children])discardItem(line);
-  setTimeout(()=>{render(true);if(current)follow(current)},0)
+  if(current)follow(current)
  }
- refreshWave()
+ refreshWave();
+ const software=document.documentElement.classList.contains('software');
+ const pane=software?$('description'):$('panel');
+ motion(pane,[{opacity:.55,transform:focusMode?'translateX(-14px)':'translateY(-8px)'},{opacity:1,transform:'none'}],280);
+ if(!software&&!focusMode)motion($('left'),[{opacity:.4,transform:'translateX(-12px)'},{opacity:1,transform:'none'}],255)
 }
-function changeView(open){
- if(!current||focusMode===open)return;
- if(!document.startViewTransition||!canMove()){setStage(open);return}
- const transition=document.startViewTransition(()=>setStage(open));
- transition.ready.catch(()=>{});
-}
-on('toStage',()=>changeView(true));on('toLibrary',()=>changeView(false));on('allQueue',()=>$('queue').click());
+on('toStage',()=>setStage(true));on('toLibrary',()=>setStage(false));on('allQueue',()=>$('queue').click());
 function requestWave(){
  clearTimeout(waveTimer);
  if(document.hidden||!waveVisible()||!current||!ready||!player.duration||peaks||waveKey===token||player.duration>900)return;

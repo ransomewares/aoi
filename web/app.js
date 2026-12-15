@@ -236,6 +236,8 @@ function attachThumb(row){
 }
 function render(reset=false){
  const list=$('list'),viewport=scrollEl.clientHeight;
+ // ResizeObserver rebinds this small window of rows when the library becomes visible.
+ if(!viewport&&focusMode)return;
  const height=reset?parseInt(getComputedStyle(document.documentElement).getPropertyValue('--rh')):rh;
  if(reset){rh=height;list.style.height=(shown.length*rh)+'px'}
  const y=scrollEl.scrollTop;
@@ -269,10 +271,10 @@ scrollEl.onscroll=()=>{
 new ResizeObserver(()=>render(true)).observe(scrollEl);
 let coverTimer=0,token=0,wantPlay=false,ready=false,loadTimer=0,lastPick=-Infinity,artRequest=null,pendingImage=null;
 function cancelArt(){
- artRevision++;
+ artRevision++;clearTimeout(artworkTimer);
  artRequest?.abort();artRequest=null;
  if(pendingImage){
-  pendingImage.onload=pendingImage.onerror=null;
+  URL.revokeObjectURL(pendingImage.src);
   pendingImage.removeAttribute('src');pendingImage=null
  }
 }
@@ -320,14 +322,17 @@ function pick(t,autoplay=false,why='direct'){
  };
  if(!rapid||why==='resume')commit();else loadTimer=setTimeout(commit,145)
 }
-function showArt(){
+async function showArt(){
  clearTimeout(coverTimer);cancelArt();const rev=artRevision;
  const t=current,p=artIndex.get(t.id)||0,art=t.pics[p];
  $('variants').hidden=t.pics.length<2;
  $('number').textContent=(p+1)+' / '+t.pics.length;
  $('variants').title=art?.label||'';
  $('expand').hidden=$('dimensions').hidden=true;
- const emptyArt=()=>{image.hidden=true;image.removeAttribute('src');ambientArt(null)};
+ const emptyArt=()=>{
+  URL.revokeObjectURL(image.src);image.hidden=true;image.removeAttribute('src');
+  ambientArt(null)
+ };
  if(t.scanArt){
   const v=version;artRequest=new AbortController();
   fetch('http://beats.localhost/art/'+v+'/'+t.id,{signal:artRequest.signal}).then(r=>r.ok?r.json():[]).then(pics=>{
@@ -339,19 +344,33 @@ function showArt(){
  }
  if(!art){emptyArt();return}
  const path='http://beats.localhost/image/'+version+'/'+t.id+'/'+p;
- const incoming=pendingImage=new Image();incoming.crossOrigin='anonymous';incoming.alt=tr('Фон карты');incoming.draggable=false;
- incoming.onload=()=>{
-   if(rev!==artRevision||t!==current)return;
-   pendingImage=null;incoming.onload=incoming.onerror=null;
-   const old=image;
-   old.removeAttribute('id');old.className='leaving';old.setAttribute('aria-hidden','true');
-   image=incoming;image.id='image';old.after(image);
-   $('expand').hidden=$('dimensions').hidden=false;
-   revealArt(old,image);artReady();
-   $('dimensions').textContent=image.naturalWidth+' × '+image.naturalHeight+'  ·  '+art.ext.toUpperCase();
- };
- incoming.onerror=()=>{if(rev===artRevision){pendingImage=null;emptyArt();notify(tr('Не получилось открыть фон этой карты.'),true)}};
- incoming.src=path;
+ // Read once. Both the full-resolution image and its small palette preview use this blob.
+ artRequest=new AbortController();
+ const incoming=new Image();
+ incoming.decoding='async';incoming.alt=tr('Фон карты');incoming.draggable=false;
+ let blob;
+ try{
+  const response=await fetch(path,{signal:artRequest.signal});
+  if(!response.ok)throw Error('Missing cover');
+  blob=await response.blob();
+  if(rev!==artRevision)return;
+  pendingImage=incoming;
+  incoming.src=URL.createObjectURL(blob);
+  await incoming.decode()
+ }catch{
+  if(rev!==artRevision)return;
+  URL.revokeObjectURL(incoming.src);pendingImage=null;emptyArt();
+  notify(tr('Не получилось открыть фон этой карты.'),true);return
+ }
+ if(rev!==artRevision)return;
+ pendingImage=null;artRequest=null;
+ const old=image;
+ URL.revokeObjectURL(old.src);
+ old.removeAttribute('id');old.className='leaving';old.setAttribute('aria-hidden','true');
+ image=incoming;image.id='image';old.after(image);
+ $('expand').hidden=$('dimensions').hidden=false;
+ $('dimensions').textContent=image.naturalWidth+' × '+image.naturalHeight+'  ·  '+art.ext.toUpperCase();
+ revealArt(old,image);artReady(blob,rev)
 }
 function cycle(dir){artIndex.set(current.id,((artIndex.get(current.id)||0)+dir+current.pics.length)%current.pics.length);rememberArt();showArt();render(true)}
 on('prevImage',()=>cycle(-1));on('nextImage',()=>cycle(1));

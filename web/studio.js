@@ -133,26 +133,32 @@ function audioSettings(){
 }
 function drawSpectrum(){
  const c=$('spectrum'),pen=c.getContext('2d',{willReadFrequently:true});
+ const heights=new Float32Array(7);
  let last=0,raf=0,ink='';
  function refresh(){
   cancelAnimationFrame(raf);raf=0;
-  const active=canMove()&&!document.hidden&&!c.hidden&&!player.paused&&!document.body.classList.contains('compact');
+  const active=canMove()&&!c.hidden&&!player.paused&&!document.body.classList.contains('compact')&&!document.querySelector('dialog[open]');
   c.classList.toggle('live',active);
-  if(active){ink=getComputedStyle(c).color;raf=requestAnimationFrame(frame)}
+  if(active){last=0;ink=getComputedStyle(c).color;raf=requestAnimationFrame(frame)}
   else pen.clearRect(0,0,c.width,c.height)
  }
  player.addEventListener('play',refresh);player.addEventListener('pause',refresh);
  document.addEventListener('visibilitychange',refresh);
  window.addEventListener('aoi-display',refresh);
+ const dialogs=new MutationObserver(refresh);
+ for(const dialog of document.querySelectorAll('dialog'))dialogs.observe(dialog,{attributeFilter:['open']});
  function frame(now){
   raf=requestAnimationFrame(frame);
-  if(now-last<40)return;
+  const elapsed=now-last;
+  if(elapsed<1000/75)return;
+  const blend=last?1-Math.exp(-elapsed/42):1;
   last=now;pen.clearRect(0,0,c.width,c.height);
   const a=graph.data;graph.analyser.getByteFrequencyData(a);
   pen.fillStyle=ink;
   for(let n=0;n<7;n++){
    const v=a[2<<n]||0;
-   const h=Math.min(48,5+(v/255)**1.8*37+9*Math.sin(n*Math.PI/6));
+   const peak=Math.min(48,5+(v/255)**1.8*37+9*Math.sin(n*Math.PI/6));
+   const h=heights[n]+=(peak-heights[n])*blend;
    pen.beginPath();pen.roundRect(2+n*10,(48-h)/2,7,h,3.5);pen.fill()
   }
  }

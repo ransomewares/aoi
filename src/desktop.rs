@@ -135,7 +135,10 @@ fn home() -> PathBuf {
     PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("aoi")
 }
 pub fn hardware_enabled() -> bool {
-    fs::read(home().join("hardware.txt")).is_ok_and(|v| v == b"on")
+    match fs::read_to_string(home().join("hardware.txt")) {
+        Ok(value) => value.trim() == "on",
+        Err(err) => err.kind() == std::io::ErrorKind::NotFound,
+    }
 }
 
 #[tauri::command]
