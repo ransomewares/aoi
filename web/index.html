@@ -4,7 +4,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' http://beats.localhost https://a.ppy.sh https://osu.ppy.sh/images/layout/ blob: data:; media-src 'self' http://beats.localhost; connect-src 'self' https://*.workers.dev http://beats.localhost http://ipc.localhost ipc: blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>aoi</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css"><link rel="stylesheet" href="design.css">
+<link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css"><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="panorama.css">
 <script defer src="stretch.js"></script><script defer src="locale.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="marks.js"></script><script defer src="player.js"></script><script defer src="window.js"></script><script defer src="sync.js"></script><script defer src="cloud.js"></script><script defer src="connect.js"></script><script defer src="design.js"></script></head>
 <body class="boot">
 <header data-tauri-drag-region>
@@ -29,8 +29,8 @@
   <div class="row heading"><h1 class="el" id="section">Медиатека</h1><span id="total" class="count">0</span><div class="grow"></div><button id="select" class="plain" data-icon="select">Выбрать</button></div>
   <div class="search row"><span data-icon="search"></span><input id="query" placeholder="Трек, исполнитель, маппер или ID" spellcheck="false" autocomplete="off" aria-label="Поиск"><kbd>Ctrl K</kbd><button id="clear" class="icon" data-icon="close" title="Сбросить поиск" hidden></button></div>
   <div class="row filters">
-   <button id="all" class="chip on">Все</button><button id="faves" class="chip" data-icon="heart">Избранное</button><button id="lists" class="chip" data-icon="list">Плейлисты</button><button id="collections" class="chip">Коллекции</button><div class="grow"></div>
-   <div class="drop"><button id="sort" class="plain" data-icon="sort"><span id="sortText">Недавно играли</span><span data-icon="down"></span></button>
+   <button id="all" class="chip on" data-icon="disc">Все</button><button id="faves" class="chip" data-icon="heart">Избранное</button><button id="lists" class="chip" data-icon="list">Плейлисты</button><button id="collections" class="chip" data-icon="collection">Коллекции</button><div class="grow"></div>
+   <div class="drop"><button id="sort" title="Сортировка" class="plain" data-icon="sort"><span id="sortText">Недавно играли</span><span data-icon="down"></span></button>
     <div id="options" class="menu" hidden><button data-sort="played">Недавно играли</button><button data-sort="added">Сначала новые</button><button data-sort="title">По названию</button><button data-sort="artist">По исполнителю</button></div>
    </div>
   </div>
@@ -45,7 +45,7 @@
  <section id="right">
   <div id="haze"><div class="bloom"></div><div class="bloom"></div></div>
   <div id="panel" hidden>
-   <div class="row cap"><span class="overline"><span data-icon="wave"></span>Сейчас играет</span><div class="grow"></div><button id="sleep" class="icon" data-icon="moon" title="Таймер сна"></button><button id="queue" class="plain" data-icon="queue">Очередь</button></div>
+   <div class="row cap"><span class="overline"><span class="signal" data-icon="wave"></span><canvas id="spectrum" width="72" height="48" aria-hidden="true"></canvas><span id="playStatus">Сейчас играет</span></span><div class="grow"></div><button id="sleep" class="icon" data-icon="moon" title="Таймер сна"></button><button id="queue" class="plain" data-icon="queue">Очередь</button></div>
    <div id="artBox">
     <div id="record" aria-hidden="true"><canvas id="recordLabel" width="256" height="256"></canvas></div>
     <div id="noBg"><span data-icon="disc"></span><span>Нет фона</span></div>
@@ -57,7 +57,7 @@
    <div id="description">
     <div class="row"><h2 class="grow el" id="title"></h2><button id="songMenu" class="icon" data-icon="dots" title="В очередь или плейлист"></button><button class="icon heart" id="like" data-icon="heart" title="В избранное"></button></div>
     <div id="artist" class="el"></div>
-    <div class="row" id="tags"><span class="tag" id="format"></span><span id="bpm"></span><span class="el" id="mapper"></span><canvas id="spectrum" width="160" height="40"></canvas></div>
+    <div class="row" id="tags"><span class="tag" id="format"></span><span id="bpm"></span><span class="el" id="mapper"></span></div>
    </div>
    <aside id="following"><div class="row"><strong class="grow">Дальше</strong><button id="allQueue" class="plain">Вся очередь <span data-icon="right"></span></button></div><div id="coming"></div></aside>
    <div id="transport">
@@ -65,7 +65,7 @@
     <div id="controls">
      <div class="row modes"><button id="shuffle" class="icon" data-icon="shuffle" title="Случайный порядок"></button><button id="repeat" class="icon" data-icon="repeat" title="Повтор"></button></div>
      <div class="row buttons"><button id="prev" class="icon" data-icon="prev" title="Предыдущий трек"></button><button id="play" data-icon="play" title="Слушать (Пробел)"></button><button id="next" class="icon" data-icon="next" title="Следующий трек"></button></div>
-     <div class="row loud"><button class="icon" id="mute" data-icon="volume" title="Выключить или вернуть звук"></button><input id="volume" type="range" min="0" max="100" aria-label="Громкость"></div>
+     <div class="row loud"><button class="icon" id="mute" data-icon="volume" title="Выключить или вернуть звук"></button><input id="volume" type="range" min="0" max="100" aria-label="Громкость"><output id="volumeValue" for="volume" aria-hidden="true"></output></div>
     </div>
    </div>
    <div class="row tools"><button id="fx" data-icon="knobs"><span class="el" id="fxLabel">Эффекты</span></button><button id="eq" data-icon="eq">Эквалайзер</button><button id="saveOpen" data-icon="download">Скачать</button></div>
@@ -110,6 +110,7 @@
 <h3>Обложка</h3><div id="shapes" class="row choices"><button data-shape="wide">Панорама</button><button data-shape="album">Квадрат</button><button data-shape="fit">Целиком</button><button data-shape="vinyl">Винил</button></div>
 <label class="setting">Подсветка в цвет обложки<input id="ambient" type="checkbox"></label>
 <label class="setting">Анимация спектра<input id="spectrumToggle" type="checkbox"></label>
+<label class="setting">Звуковая волна в медиатеке<input id="libraryWave" type="checkbox"></label>
 <canvas id="sample" width="32" height="24" hidden></canvas></dialog>
 <dialog id="timer"><div class="row bar"><h2 class="grow el">Таймер сна</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div class="choices row" id="delays"><button data-delay="15">15 мин</button><button data-delay="30">30 мин</button><button data-delay="60">1 час</button><button data-delay="end">До конца трека</button></div><div class="row"><p class="grow" id="remaining"></p><button class="plain" id="noTimer">Отключить</button></div></dialog>
 <dialog id="lineup"><div class="row bar"><h2 class="grow el">Очередь</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div id="queueNow"></div><div class="row subhead"><h3 class="grow" id="upcoming">Дальше</h3><button class="plain" id="clearQueue">Очистить</button></div><div id="queueRows" class="flow" tabindex="0"><div id="queueList" role="list"></div></div></dialog>
@@ -127,7 +128,7 @@
 <div class="row slider"><label for="width">Стереобаза</label><input id="width" type="range" min="0" max="180" value="100"><output id="widthVal"></output></div>
 </section>
 <section id="eqRack" hidden><div id="eqModes"></div>
-<div id="bands"></div>
+<div id="bands"><svg id="eqPlot" viewBox="0 0 1000 240" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="eqFill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="currentColor" stop-opacity=".24"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path id="eqShade" fill="url(#eqFill)"/><path id="eqLine" vector-effect="non-scaling-stroke" fill="none" stroke="currentColor" stroke-width="2"/></svg></div>
 <div class="row slider"><label for="preamp">Усиление</label><input id="preamp" type="range" min="-12" max="8" value="0" step=".5"><output id="preampVal"></output></div>
 <div class="row"><p class="grow">Двойной клик по ползунку сбросит значение</p><button id="saveEq" class="plain">Сохранить свой</button></div></section>
 <div class="row fxFoot"><label class="setting"><input type="checkbox" id="process">Обработка</label><div class="grow"></div><button class="plain" id="neutral">Сбросить всё</button><button class="mini" id="doneFx">Готово</button></div></dialog>
@@ -172,7 +173,7 @@
  <div class="path row"><span class="grow" id="source"></span><button class="plain" id="changeSource">Изменить</button></div>
  <div class="row"><p id="sourceInfo" class="grow"></p><button id="auto" class="plain">Выбрать другую</button></div>
  </section>
- <div class="footnote row">aoi 3.1.1<div class="grow"></div><button id="licenses">Лицензии</button></div>
+ <div class="footnote row">aoi 3.2.0<div class="grow"></div><button id="licenses">Лицензии</button></div>
 </dialog>
 <dialog id="credits"><div class="row bar"><h2 class="grow">Лицензии</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><pre id="legal"></pre></dialog>
 <dialog id="viewer"><img alt="Фон карты в полном размере" id="full"><button class="glass icon exit" data-icon="close" title="Закрыть"></button><button id="fullSave" class="mini" data-icon="download">Скачать фон</button></dialog>

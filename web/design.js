@@ -6,6 +6,7 @@ function applyMotion(){
  const enabled=read('animations',true)&&!reduced.matches;
  motionSetting.checked=enabled;motionSetting.disabled=reduced.matches;
  document.documentElement.classList.toggle('still',!enabled);
+ window.dispatchEvent(new Event('aoi-display'));
  if(!enabled){
   for(const a of document.getAnimations())if(a.id==='aoi-motion'||a.id==='aoi-fade')a.cancel()
  }
@@ -104,7 +105,7 @@ function translateStudio(){
 function notifyLanguage(){post('language',{playing:!player.paused})}
 translateStudio();notifyLanguage();
 window.addEventListener('aoi-language',()=>{
- notifyLanguage();translateStudio();updateStudio();shortcuts();updateFrame();
+ notifyLanguage();translateStudio();updateStudio();shortcuts();updateFrame();paintPlayStatus();
  prefs();timerLabel();paintModes();paintHeart();
  $('entryTitle').textContent=current?tr('Сменить папку'):tr('Выбери папку osu!');
  $('pickError').textContent=localError(sourceError);

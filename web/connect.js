@@ -66,13 +66,16 @@ on('collections',()=>{
 });
 let peaks=null,waveTimer=0,waveRequest=null,waveKey=-1;
 const inStage=()=>focusMode&&!document.body.classList.contains('compact');
+const libraryWave=$('libraryWave'),waveCache=new Map();
+libraryWave.checked=read('libraryWave',true);
+function waveVisible(){return !document.body.classList.contains('compact')&&(focusMode||libraryWave.checked)}
 function trackInStage(){
- peaks=null;clearTimeout(waveTimer);waveRequest?.abort();waveKey=-1;paintWave();renderFollowing()
+ peaks=waveCache.get(current.key)||null;clearTimeout(waveTimer);waveRequest?.abort();waveKey=-1;paintWave();renderFollowing()
 }
 function renderFollowing(){
  if(!inStage()||$('lineup').open)return;
- $('coming').replaceChildren();
- const count=Math.max(1,Math.min(5,Math.floor($('coming').clientHeight/48)));
+ for(const line of [...$('coming').children])discardItem(line);
+ const count=Math.max(1,Math.min(5,Math.floor(($('coming').clientHeight+3)/50)));
  for(const [i,t] of up.slice(0,count).entries()){
   const line=item(t);line.setAttribute('role','button');line.tabIndex=0;
   line.append(el('time','',t.duration?clock(t.duration):t.seconds?'≈ '+clock(t.seconds):''));
@@ -90,8 +93,12 @@ function setStage(open){
  document.body.classList.toggle('stage',focusMode);
  $('toLibrary').setAttribute('aria-pressed',String(!focusMode));$('toStage').setAttribute('aria-pressed',String(focusMode));
  $('toLibrary').classList.toggle('active',!focusMode);$('toStage').classList.toggle('active',focusMode);
- if(focusMode){renderFollowing();requestWave();paintWave()}
- else{setTimeout(()=>{render(true);if(current)follow(current)},0)}
+ if(focusMode)renderFollowing();
+ else{
+  for(const line of [...$('coming').children])discardItem(line);
+  setTimeout(()=>{render(true);if(current)follow(current)},0)
+ }
+ refreshWave()
 }
 function changeView(open){
  if(!current||focusMode===open)return;
@@ -101,46 +108,60 @@ function changeView(open){
 }
 on('toStage',()=>changeView(true));on('toLibrary',()=>changeView(false));on('allQueue',()=>$('queue').click());
 function requestWave(){
- if(document.hidden||!inStage()||!current||!ready||!player.duration||peaks||waveKey===token||player.duration>900)return;
  clearTimeout(waveTimer);
+ if(document.hidden||!waveVisible()||!current||!ready||!player.duration||peaks||waveKey===token||player.duration>900)return;
  const n=token,v=version,t=current;
- // Wait until skipping settles. The native decoder is cancelled when a new track starts.
+ // Keep the ordinary seek bar while skipping or exporting. Only analyse a settled track.
  waveTimer=setTimeout(async()=>{
-  if(!inStage()||n!==token||v!==version||waveKey===n)return;
+  if(document.hidden||!waveVisible()||n!==token||v!==version||waveKey===n||peaks)return;
+  if(saving||scrollEl.classList.contains('flinging')){requestWave();return}
   waveKey=n;waveRequest=new AbortController();
   try{
    const r=await fetch('http://beats.localhost/wave/'+v+'/'+t.id,{signal:waveRequest.signal});
    if(!r.ok||n!==token)return;
    const values=await r.json();
    if(n!==token||values.length!==850)return;
-   peaks=Float32Array.from(values,x=>x/255);paintWave()
-  }catch{/* The normal seek bar still works for formats with no waveform. */}
- },350)
+   peaks=Float32Array.from(values,x=>x/255);
+   if(waveCache.size>=24)waveCache.delete(waveCache.keys().next().value);
+   waveCache.set(t.key,peaks);paintWave()
+  }catch{/* Unsupported formats keep the standard seek bar. */}
+ },inStage()?350:1100)
 }
+let waveShape=null;
 function paintWave(){
- if(!inStage()||document.hidden)return;
- const c=$('waveform'),w=c.clientWidth,h=c.clientHeight;
+ const c=$('waveform'),show=!!peaks&&waveVisible();
+ if(c.classList.contains('drawn')!==show)c.classList.toggle('drawn',show);
+ if(!show||document.hidden)return;
+ const w=c.clientWidth,h=c.clientHeight;
  if(!w||!h)return;
  const scale=Math.min(2,window.devicePixelRatio);
  const px=Math.round(w*scale),py=Math.round(h*scale);
  if(c.width!==px||c.height!==py){c.width=px;c.height=py}
- const cx=c.getContext('2d',{willReadFrequently:true});
- cx.setTransform(scale,0,0,scale,0,0);cx.clearRect(0,0,w,h);
- const p=Number($('seek').value)/1000;
- const stroke=getComputedStyle(c).color,accent=getComputedStyle(c).getPropertyValue('--pink').trim();
- const bars=Math.floor(w/4.5);
- cx.fillStyle=stroke;
- for(let i=0;i<bars;i++){
-  const start=Math.floor(i*850/bars),end=Math.ceil((i+1)*850/bars);
-  let amp=0;if(peaks)for(let k=start;k<end;k++)amp=Math.max(amp,peaks[k]||0);
-  const height=Math.max(4,amp*(h-5));
-  cx.fillStyle=i/bars<p?accent:stroke;cx.globalAlpha=i/bars<p?1:.22;
-  if(!peaks){cx.fillRect(i*w/bars,h/2-2,w/bars+1,4);continue}
-  cx.beginPath();cx.roundRect(i*w/bars,(h-height)/2,w/bars-1.6,height,1.35);cx.fill()
+ // Cache the bar geometry, then clip the same path for progress and the unplayed tail.
+ if(!waveShape||waveShape.data!==peaks||waveShape.w!==w||waveShape.h!==h){
+  const path=new Path2D(),bars=Math.max(1,Math.floor(w/(inStage()?4.6:4)));
+  for(let i=0;i<bars;i++){
+   const start=Math.floor(i*peaks.length/bars),end=Math.ceil((i+1)*peaks.length/bars);
+   let amp=0,total=0;
+   for(let j=start;j<end;j++){amp=Math.max(amp,peaks[j]);total+=peaks[j]}
+   const height=Math.max(3,Math.pow(.53*amp+.47*total/(end-start),.81)*(h-4));
+   path.roundRect(i*w/bars,(h-height)*.5,Math.max(1,w/bars-1.6),height,1.4)
+  }
+  waveShape={path,data:peaks,w,h}
  }
- cx.fillStyle=accent;cx.globalAlpha=1;cx.fillRect(Math.floor(p*(w-2)),1,2,h-2)
+ const cx=c.getContext('2d',{willReadFrequently:true}),style=getComputedStyle(c);
+ cx.setTransform(scale,0,0,scale,0,0);cx.clearRect(0,0,w,h);
+ const x=Math.round(Number($('seek').value)*w/1000);
+ cx.globalAlpha=.27;cx.fillStyle=style.color;cx.fill(waveShape.path);
+ cx.globalAlpha=1;cx.fillStyle=style.getPropertyValue('--pink').trim();
+ cx.save();cx.beginPath();cx.rect(0,0,x,h);cx.clip();cx.fill(waveShape.path);cx.restore();
+ cx.beginPath();cx.roundRect(Math.max(0,Math.min(w-2,x-1)),0,2,h,1);cx.fill()
 }
-new ResizeObserver(()=>{if(inStage()){renderFollowing();requestWave();paintWave()}}).observe($('waveform'));
+function refreshWave(){requestWave();paintWave()}
+libraryWave.onchange=()=>{write('libraryWave',libraryWave.checked);refreshWave()};
+window.addEventListener('aoi-display',refreshWave);
+new ResizeObserver(paintWave).observe($('waveform'));
+new ResizeObserver(()=>{if(inStage())renderFollowing()}).observe($('coming'));
 player.addEventListener('timeupdate',paintWave);player.addEventListener('loadedmetadata',requestWave);
 $('seek').addEventListener('input',paintWave);
 $('themes').addEventListener('close',paintWave);

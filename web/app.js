@@ -6,6 +6,7 @@ const paths={
 
  mini:'M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z M12 11h6v6h-6z',
  palette:'M12 3a9 9 0 000 18c1.7 0 2.7-1.6 1.8-3.1-1.2-2 .2-3.5 2-3.5H18c5.8 0 4.1-11.4-6-11.4z M7 12h.2M10 8h.2M15 8h.2M17 11h.2',
+ collection:'M3 5a2 2 0 012-2h4v7H3z M15 3h4a2 2 0 012 2v5h-6z M3 14h6v7H5a2 2 0 01-2-2z M15 14h6v5a2 2 0 01-2 2h-4z',
  wave:'M3 10v4m4-8v12m5-15v18m5-13v8m4-6v4',
  moon:'M21 13A9 9 0 1111 3a7.5 7.5 0 0010 10Z',
  queue:'M3 6h17M3 12h9M3 18h8M16 11l6 4-6 4Z',
@@ -131,7 +132,7 @@ function selection(){
 function chooseMode(value){multi=value;selected.clear();selection();render(true)}
 on('select',()=>chooseMode(!multi));
 on('checkAll',()=>{let all=shown.every(t=>selected.has(t));shown.forEach(t=>all?selected.delete(t):selected.add(t));selection();render(true)});
-const trackOverlay=ico('play')+'<span class="equal"><i></i><i></i><i></i><i></i></span>';
+const trackOverlay=ico('play')+ico('pause')+'<span class="equal"><i></i><i></i><i></i><i></i></span>';
 // Skip offscreen or discarded nodes before native image decoding begins.
 const pendingThumbs=new Set();
 let thumbsRunning=0,thumbFrame=0,thumbIdle=0,lastScroll=-Infinity,lastTop=0;
@@ -298,6 +299,7 @@ function pick(t,autoplay=false,why='direct'){
  const n=token;
  if(!rapid)motion($('description'),[{opacity:.4,translate:'0 4px'},{opacity:1,translate:'0 0'}],275);
  setText('title',t.title);setText('artist',t.artist);
+ $('title').classList.toggle('long',t.title.length>22);paintPlayStatus();
  $('format').textContent=t.hasAudio?t.format:tr('Только фон');
  $('bpm').textContent=t.bpm>0?t.bpm+' BPM':'';$('bpm').hidden=t.bpm<=0;
  setText('mapper',tr('Карта от ')+t.mapper+(t.variant?'  ·  '+t.variant:'')+(t.setId>0?'  ·  #'+t.setId:''));
@@ -358,8 +360,11 @@ on('expand',()=>image.click());on('full',()=>$('viewer').close());
 $('viewer').addEventListener('close',()=>$('full').removeAttribute('src'));
 on('fullSave',()=>{$('viewer').close();save('bg')});
 function bar(id){const e=$(id);e.style.setProperty('--pct',(e.value-e.min)/(e.max-e.min)*100+'%')}
+function paintPlayStatus(){
+ $('playStatus').textContent=tr(!current?.hasAudio?'Только фон':document.body.classList.contains('playing')?'Сейчас играет':'На паузе')
+}
 function playing(state){
- document.body.classList.toggle('playing',state);post('state',{playing:state});
+ document.body.classList.toggle('playing',state);paintPlayStatus();post('state',{playing:state});
  $('play').innerHTML=ico(state?'pause':'play');$('play').title=state?tr('Пауза (Пробел)'):tr('Слушать (Пробел)')
 }
 player.onloadedmetadata=()=>{
@@ -389,6 +394,7 @@ $('seek').oninput=()=>{bar('seek');if(player.duration)player.currentTime=player.
 $('volume').value=store.vol??35;
 function volume(){
  const v=+$('volume').value;
+ $('volumeValue').value=v+'%';$('volume').setAttribute('aria-valuetext',v+'%');
  player.volume=v/100;store.vol=v;if(v>0)store.unmute=v;bar('volume');$('mute').innerHTML=ico(v?'volume':'quiet')
 }
 $('volume').oninput=volume;

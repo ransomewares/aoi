@@ -1,0 +1,221 @@
+/* Shared playback controls. The normal range remains interactive under the wave. */
+#right{
+ --gutter:clamp(23px,2.7vw,46px);
+ --soft-edge:linear-gradient(to bottom,#000 0%,#000 55%,#000e 64%,#000a 74%,#0005 84%,#0001 94%,transparent 100%)
+}
+#right #panel{position:relative}
+body:not(.compact):not(.stage) #panel{
+ padding-inline:var(--gutter);padding-bottom:clamp(18px,3.2vh,36px);
+ gap:clamp(11px,1.9vh,23px)
+}
+#right .seekbar{gap:12px}
+#right .seekWrap{align-items:center;min-width:0}
+#right .seekbar time{font-size:12px;letter-spacing:.1px;font-weight:650;color:var(--soft)}
+#right #waveform{display:none;pointer-events:none}
+#right #waveform.drawn{display:block;width:100%;height:100%;position:absolute;inset:0;color:var(--fg)}
+body:not(.stage):not(.compact) #seek{height:clamp(25px,4.2vh,39px)}
+#right .seekWrap #seek{opacity:1}
+#right .seekWrap #waveform.drawn+#seek{opacity:0}
+#right .seekWrap:has(#seek:focus-visible){outline:2px solid var(--pink);outline-offset:3px;border-radius:4px}
+#right #peek{bottom:calc(100% + 5px);padding:4px 8px;letter-spacing:.15px}
+#right #markA,#right #markB{bottom:100%;z-index:1}
+#right #controls{margin-top:clamp(9px,1.55vh,20px)}
+#right .buttons{gap:clamp(12px,1.65vw,26px)}
+#right .buttons button:not(#play) svg{width:24px;height:24px;stroke-width:1.55}
+#right .buttons button:not(#play){border-radius:50%}
+#right #play{box-shadow:0 7px 26px -5px var(--line),inset 0 1px 0 #ffffff66}
+#right #play:hover:not(:disabled){box-shadow:0 8px 26px -3px var(--line),inset 0 1px 0 #fff6;color:var(--ink);transform:none}
+#right #play svg{stroke-width:1.7;stroke-linejoin:round}
+#right .modes .icon{border-radius:50%}
+#right .modes .enabled{background:var(--wash);box-shadow:inset 0 0 0 1px var(--thin)}
+#right .loud{position:relative}
+#volumeValue{
+ position:absolute;bottom:calc(100% + 3px);right:0;font-size:11px;letter-spacing:.2px;
+ font-variant-numeric:tabular-nums;font-weight:700;opacity:0;pointer-events:none;color:var(--soft);
+ transition:opacity .15s,translate .2s var(--ease);translate:0 3px
+}
+#volume:is(:hover,:focus-visible,:active)+#volumeValue{opacity:1;translate:none}
+#panel .tools{border:0;padding:0;gap:10px}
+#panel .tools button{border-radius:14px;letter-spacing:-.05px}
+#panel #saveOpen{background:color-mix(in srgb,var(--pink) 14%,transparent);border:1px solid var(--wash)}
+#panel #saveOpen:hover:not(:disabled){background:color-mix(in srgb,var(--pink) 22%,transparent)}
+#panel #title{font-weight:795;letter-spacing:-.035em;line-height:1.2}
+#panel #description{position:relative}
+#description>div:first-child{min-width:0}
+#panel #artist{letter-spacing:-.015em;font-weight:535}
+#description #tags{margin-top:clamp(7px,1.2vh,15px);gap:10px;font-size:12px}
+#tags #format{background:color-mix(in srgb,var(--fg) 9%,transparent);font-size:10.5px}
+#tags #bpm{font-variant-numeric:tabular-nums}
+#tags #mapper:before{color:inherit;opacity:.72}
+#right #like,#right #songMenu{border-radius:50%;background:color-mix(in srgb,var(--fg) 5%,transparent);min-height:38px;height:38px;width:38px}
+#right #like{margin-left:8px;margin-right:0}
+#right #songMenu{color:var(--soft)}
+#right #like:not(:disabled):hover,#right #songMenu:hover{background:color-mix(in srgb,var(--fg) 11%,transparent)}
+#right #like .i{height:20px;width:20px}
+#right #like.liked{background:var(--wash)}
+#right .overline #spectrum{margin:0;display:none;width:24px;height:17px}
+#right .overline .signal{display:grid;place-items:center;width:24px;height:17px}
+.playing #right .overline #spectrum.live{display:block;color:var(--pink)}
+.playing #right .overline:has(.live) .signal{display:none}
+#right .overline .signal svg{color:var(--pink);height:18px;width:18px}
+#right .overline{letter-spacing:1.5px;font-weight:760}
+#panel .cap :is(#queue,#sleep){border-radius:24px;min-height:34px;background:var(--veil)}
+#panel #sleep{width:34px}
+#panel .cap #queue{margin-right:0;padding-inline:13px;font-size:12px;gap:7px}
+#panel .cap button:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--stroke)}
+#panel .cap svg{width:17px;height:17px}
+
+/* A panoramic image meets the controls at a soft edge. Leave square, fit and vinyl separate. */
+[data-shape=wide] body:not(.stage):not(.compact) #panel,
+[data-shape=wide] body.compact #panel{
+ padding-top:0;justify-content:flex-start;--overlap:clamp(30px,5.6vh,64px)
+}
+[data-shape=wide] :is(body:not(.stage),body.compact) #panel #artBox{
+ align-self:center;flex:1 1 auto;width:calc(100% + var(--gutter)*2);
+ min-height:130px;max-height:none;aspect-ratio:auto;height:auto;
+ border-radius:0;background:transparent;box-shadow:none
+}
+[data-shape=wide] #right #artBox::after{border:0}
+[data-shape=wide] :is(body:not(.stage),body.compact) #artBox :is(#image,.leaving,#noBg){
+ mask-image:var(--soft-edge);object-position:50% 43%
+}
+[data-shape=wide] :is(body:not(.stage),body.compact) #description{margin-top:calc(-1 * var(--overlap))}
+[data-shape=wide] body:not(.stage):not(.compact) #panel .cap{
+ position:absolute;inset:clamp(13px,2.5vh,28px) 4.1% auto;pointer-events:none;z-index:2
+}
+[data-shape=wide] body:not(.stage) .cap :is(button,.overline){
+ background:#10121bad!important;color:#fff;box-shadow:0 2px 6px #0000000f,inset 0 0 0 1px #ffffff20;
+ backdrop-filter:blur(12px);height:34px
+}
+[data-shape=wide] body:not(.stage) .cap .overline{border-radius:24px;padding:0 14px;gap:8px;font-size:10.5px;letter-spacing:1.3px}
+[data-shape=wide] body:not(.stage) #panel .cap button{pointer-events:auto;color:#fff}
+[data-shape=wide] body:not(.stage) #panel .cap button:hover{background:#12141ede!important}
+[data-shape=wide] body:not(.stage) #panel .cap .enabled{background:var(--pink)!important;color:var(--ink)!important}
+.light[data-shape=wide] body:not(.stage) #right .overline :is(.signal svg,#spectrum.live){color:#ffd2eb}
+[data-shape=wide] body:not(.stage):not(.compact) #panel :is(#dimensions,#variants){bottom:calc(var(--overlap) + 6%);border-radius:18px}
+[data-shape=wide] body:not(.stage):not(.compact) #panel #dimensions{left:4.1%;font-size:11px}
+[data-shape=wide] body:not(.stage):not(.compact) #panel #variants{right:4.1%}
+[data-shape=wide] body:not(.stage):not(.compact) #panel #expand{
+ top:calc(clamp(13px,2.5vh,28px) + 43px);right:4.1%;min-height:34px;width:34px;border-radius:50%
+}
+body:not(.compact):not(.stage) #description #title{font-size:clamp(26px,min(2.58vw,4.5vh),43px)}
+body:not(.compact):not(.stage) #description #artist{font-size:clamp(15px,1.42vw,21px)}
+[data-shape=wide] #haze .bloom{mask-image:linear-gradient(#0003,#000a 43%,#000a 58%,transparent 100%)}
+[data-shape=wide] #haze .bloom.lit{opacity:.42}
+.light[data-shape=wide] #haze .bloom.lit{opacity:.26}
+body:not(.compact):not(.stage) #right{border:0;box-shadow:inset 0 0 0 1px var(--thin),0 10px 24px -16px #0003}
+#right #artBox .glass{background:#14131cba}
+#right #artBox .glass:hover{background:#14131ce0}
+#right #artBox #noBg{
+ color:var(--muted);
+ background:radial-gradient(ellipse at 38% 30%,var(--line),transparent 64%),linear-gradient(140deg,var(--wash),var(--surface))
+}
+#right #noBg svg{color:var(--pink);height:65px;width:65px;stroke-width:1}
+#right #noBg span:last-child{font-size:12px;letter-spacing:.1px}
+
+/* Wide player. The artwork extends beneath the right-hand column, fading before the text. */
+[data-shape=wide] .stage:not(.compact) #panel{
+ --side:49%;--padX:clamp(26px,3.3vw,54px);--padY:clamp(22px,4vh,58px);
+ padding:var(--padY) var(--padX) clamp(18px,3.1vh,46px);max-width:none;column-gap:3.3%
+}
+[data-shape=wide] .stage:not(.compact) #panel #artBox{
+ place-self:start;align-self:stretch;
+ width:calc(126% + var(--padX));height:calc(110% + var(--padY));max-height:none;
+ margin-top:calc(-1 * var(--padY));margin-left:calc(-1 * var(--padX));
+ border-radius:0;background:transparent;box-shadow:none
+}
+[data-shape=wide] .stage:not(.compact) #artBox :is(#image,.leaving,#noBg){
+ mask-image:linear-gradient(90deg,black 48%,#000e 58%,#0008 72%,#0002 85%,transparent 94%),
+  linear-gradient(black 58%,#000e 69%,#0007 84%,transparent 98%);
+ mask-composite:intersect;object-position:58% center
+}
+[data-shape=wide] .stage:not(.compact) #panel #artBox .glass{border-radius:20px}
+[data-shape=wide] .stage:not(.compact) #artBox #expand{right:auto;left:var(--padX);top:var(--padY)}
+[data-shape=wide] .stage:not(.compact) #artBox #variants{right:24%;bottom:14%}
+[data-shape=wide] .stage:not(.compact) #artBox #dimensions{left:var(--padX);bottom:14%;font-size:11px}
+[data-shape=wide] .stage:not(.compact) #panel>:not(#artBox){position:relative}
+[data-shape=wide] .stage:not(.compact) #haze .bloom{mask-image:radial-gradient(ellipse at 34% 50%,black,transparent 83%)}
+.stage:not(.compact) #panel #following{padding-top:clamp(6px,1.1vh,15px)}
+.stage:not(.compact) #panel #coming{gap:3px}
+#right #coming .item{padding:4px 9px 4px 0;gap:13px}
+#right #coming .item:hover{background:var(--veil)}
+#right #coming .item strong{font-size:14px;letter-spacing:-.15px}
+#right #coming .item .miniArt{border-radius:10px}
+#right #coming .item .miniArt:after{
+ content:'';background:#100c1770 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M7 5Q7 3 9 4L20 11Q21 12 20 13L9 20Q7 21 7 19Z'/%3E%3C/svg%3E") center/17px no-repeat;
+ opacity:0;transition:opacity .2s
+}
+#right #coming .item:is(:hover,:focus-visible) .miniArt:after{opacity:1}
+#right #coming .item:focus-visible{outline:2px solid var(--pink);outline-offset:-2px}
+.stage:not(.compact) #panel #coming .item time{color:var(--muted)}
+.stage:not(.compact) #panel #title{font-size:clamp(28px,min(3.35vw,5.35vh),52px)}
+.stage:not(.compact) #panel #controls{margin-top:6px}
+.stage:not(.compact) #panel .tools button{padding-inline:6px}
+.stage:not(.compact) #panel .seekbar{gap:5px}
+.stage:not(.compact) #panel .buttons{gap:26px}
+.stage:not(.compact) #panel .modes .icon:hover{background:var(--hover)}
+[data-shape=album] body:not(.compact) #panel #artBox{aspect-ratio:1;max-width:100%;width:auto}
+[data-shape=album] .stage:not(.compact) #panel #artBox{max-height:min(100%,var(--side))}
+[data-shape=vinyl] .stage:not(.compact) #panel{--side:min(47vw,calc(100vh - 255px),619px)}
+@media (min-width:1460px){.stage:not(.compact) #panel{max-width:1410px}}
+[data-shape=fit] #right #artBox{background:transparent;box-shadow:none}
+[data-shape=fit] #right #artBox::after{border:none}
+@media(max-width:1100px){
+ #right #controls .buttons{gap:9px}
+ #panel .tools{gap:7px}
+ #panel .tools button{font-size:12px;gap:5px;padding-inline:5px}
+ #description #tags{gap:7px;font-size:11px}
+}
+@media(max-width:940px){
+ #panel #description #tags{gap:6px}
+ #description #tags #mapper:before{margin-right:6px}
+ #right #controls .buttons{gap:6px}
+ #right #like,#right #songMenu{width:34px;height:34px;min-height:34px}
+ #panel .tools button{padding-inline:3px}
+}
+@media(max-height:800px){
+ body:not(.stage):not(.compact) #right #panel{gap:11px;padding-bottom:17px}
+ #panel #description #tags{margin-top:6px}
+ #right #controls{margin-top:7px}
+}
+@media(max-height:730px){
+ .stage:not(.compact) #panel #title{font-size:27px}
+ .stage:not(.compact) #panel #following{padding-top:2px}
+ .stage:not(.compact) #panel #coming{gap:0}
+ [data-shape=wide] .stage:not(.compact) #panel{--padX:26px;--padY:18px;gap:9px 28px}
+ .stage:not(.compact) #panel #controls{margin-top:3px}
+}
+@media(max-height:690px){
+ body:not(.stage):not(.compact) #right #panel{gap:7px;padding-bottom:13px}
+ #panel #description #tags{margin-top:4px}
+ #panel #description #artist{margin-top:0}
+ #right #controls{margin-top:4px}
+ #panel .tools button{height:36px}
+ #right .cap .overline,#right #panel .cap button{min-height:30px;height:30px}
+}
+.compact #right{--gutter:20px}
+.compact #right #panel{height:100%;padding-inline:var(--gutter);gap:8px}
+.compact #panel :is(#title,#artist){margin-top:0}
+.compact #right #controls .buttons{gap:4px}
+.compact #panel #controls{margin-top:5px}
+.compact #panel #like{min-height:31px;height:31px;width:31px}
+.compact #right #like svg.i{height:17px;width:17px}
+.compact #right .buttons button:not(#play) svg{width:19px;height:19px}
+.compact #right #artBox #variants{bottom:20%}
+.compact #right #artBox #expand{border-radius:50%;width:30px;min-height:30px}
+.compact #right .seekbar time{font-size:11px}
+.compact #themes .setting{margin:7px 0 0;font-size:11.5px}
+.compact #themes .swatch.portrait{height:63px}
+.compact #themes .swatch.portrait .emblem{width:42px;height:38px}
+.compact #themes .swatch:not(.portrait){padding-block:3px}
+.compact #themes .bar{margin-bottom:6px}
+.compact #themes .setting input{zoom:.9}
+@media(min-height:680px){
+ body:not(.compact) #right #panel #title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+ body:not(.compact) #right #panel #title.long{font-size:clamp(22px,min(2.1vw,3.65vh),32px)}
+ .stage:not(.compact) #right #panel #title.long{font-size:clamp(22px,min(2.5vw,4.2vh),39px)}
+}
+@media(prefers-reduced-motion:no-preference){
+ #waveform.drawn{animation:waveIn .32s var(--ease)}
+ @keyframes waveIn{from{opacity:.15;transform:scaleY(.28)}}
+}

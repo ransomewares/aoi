@@ -19,6 +19,7 @@ function scheduleTimes(){
  },320)
 }
 function initLibrary(db){
+ if(previousRoot!==root)waveCache.clear();
  byKey=new Map(rows.map(t=>[t.key,t]));window.aoiLibrary?.();
  sets=db.collections.map(c=>({name:c.name,game:true,keys:c.ids.map(i=>rows[i]?.key).filter(Boolean)}));
  for(const t of rows)if(covers[t.key]&&(t.scanArt||covers[t.key]<t.pics.length))artIndex.set(t.id,covers[t.key]);

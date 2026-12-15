@@ -5,6 +5,17 @@ const rates={
  'Daycore':[75,false,0,0], 'Daybreak':[88,false,17,5], 'Slowed + Reverb':[82,false,32,8],
  'Double Time':[150,true,0,0], 'Half Time':[75,true,0,0]
 };
+// Each speed preset keeps its own visual cue in both languages.
+const presetGlyphs={
+ 'Оригинал':'M22 12a10 10 0 11-20 0 10 10 0 0120 0 M15 12a3 3 0 11-6 0 3 3 0 016 0 M6 12a6 6 0 016-6',
+ 'Speed Up':'M4 6l6 6-6 6M13 6l6 6-6 6',
+ 'Nightcore':'M20 14A9 9 0 1110 3a8 8 0 0010 11ZM17 2v7M13.5 5.5h7',
+ 'Daycore':'M3 14h18M5 18h14M9 22h6M7 14a5 5 0 0110 0M12 2v3M5 5l1.5 1.5M19 5l-1.5 1.5',
+ 'Daybreak':'M2 17h20M6 17a6 6 0 0112 0M12 2v5M9 5l3-3 3 3M5 9 3 7M19 9l2-2M6 21h12',
+ 'Slowed + Reverb':'M2 7q2.5-3 5 0t5 0 5 0 5 0M2 12q2.5-3 5 0t5 0 5 0 5 0M2 17q2.5-3 5 0t5 0 5 0 5 0',
+ 'Double Time':'M4 17L9 5M10 19l5-12M16 19l5-12',
+ 'Half Time':'M22 12a10 10 0 11-20 0 10 10 0 0120 0M12 2v10H2M7 5l-2 2M10 7l-4 4'
+};
 const curves={
  'Ровный':Array(10).fill(0),
  'Бас':[6,5,4,1,0,0,0,0,0,0],
@@ -125,7 +136,8 @@ function drawSpectrum(){
  let last=0,raf=0,ink='';
  function refresh(){
   cancelAnimationFrame(raf);raf=0;
-  const active=!document.hidden&&!c.hidden&&!player.paused&&!document.body.classList.contains('compact');
+  const active=canMove()&&!document.hidden&&!c.hidden&&!player.paused&&!document.body.classList.contains('compact');
+  c.classList.toggle('live',active);
   if(active){ink=getComputedStyle(c).color;raf=requestAnimationFrame(frame)}
   else pen.clearRect(0,0,c.width,c.height)
  }
@@ -138,12 +150,25 @@ function drawSpectrum(){
   last=now;pen.clearRect(0,0,c.width,c.height);
   const a=graph.data;graph.analyser.getByteFrequencyData(a);
   pen.fillStyle=ink;
-  for(let n=0;n<27;n++){
-   const k=Math.round(Math.pow(1.254,n)),v=a[k]||0,h=Math.max(2,36*Math.pow(v/250,2));
-   pen.beginPath();pen.roundRect(n*6,(40-h)/2,3.8,h,2);pen.fill()
+  for(let n=0;n<7;n++){
+   const v=a[2<<n]||0;
+   const h=Math.min(48,5+(v/255)**1.8*37+9*Math.sin(n*Math.PI/6));
+   pen.beginPath();pen.roundRect(2+n*10,(48-h)/2,7,h,3.5);pen.fill()
   }
  }
  refresh()
+}
+// The plot interpolates the slider gains. It doesn't sample or alter the audio graph.
+function plotBands(){
+ const gains=fx.curve.map(v=>120-10*v);
+ let path='M0 '+gains[0]+' H50';
+ for(let i=1;i<gains.length;i++){
+  const x=i*100;
+  path+=' C'+x+' '+gains[i-1]+' '+x+' '+gains[i]+' '+(x+50)+' '+gains[i]
+ }
+ path+=' H1000';
+ $('eqLine').setAttribute('d',path);
+ $('eqShade').setAttribute('d',path+' V260 H0Z')
 }
 function updateStudio(){
  store.audioFX=JSON.stringify(fx);
@@ -155,10 +180,12 @@ function updateStudio(){
  }
  $$('[data-band]').forEach((input,i)=>{
   input.value=fx.curve[i];input.nextSibling.textContent=(fx.curve[i]>0?'+':'')+fx.curve[i];
-  input.style.setProperty('--pos',(fx.curve[i]+12)/24*100+'%')
  });
- $$('[data-preset]').forEach(b=>b.classList.toggle('chosen',fx.mode===b.dataset.preset));
- $$('[data-curve]').forEach(b=>b.classList.toggle('chosen',fx.eq===b.dataset.curve));
+ plotBands();
+ for(const b of $$('[data-preset],[data-curve]')){
+  const selected=b.dataset.preset?fx.mode===b.dataset.preset:fx.eq===b.dataset.curve;
+  b.classList.toggle('chosen',selected);b.setAttribute('aria-pressed',String(selected))
+ }
  const effect=fx.on&&(fx.mode!=='Оригинал'||fx.pitch||fx.pan||fx.width!==100);
  $('fxLabel').textContent=effect?(fx.mode==='Вручную'||fx.mode==='Оригинал'?(fx.speed/100).toFixed(2)+'×':fx.mode):tr('Эффекты');
  $('fx').classList.toggle('enabled',!!effect);
@@ -168,6 +195,7 @@ function updateStudio(){
 }
 for(const [name,v] of Object.entries(rates)){
  const b=el('button','',tr(name));b.dataset.preset=name;b.append(el('small','',(v[0]/100).toFixed(2)+'×'));
+ b.insertAdjacentHTML('beforeend','<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="'+presetGlyphs[name]+'"/></svg>');
  b.onclick=()=>{Object.assign(fx,{mode:name,speed:v[0],lock:v[1],room:v[2],echo:v[3],pitch:0,on:true});updateStudio()};
  $('presets').append(b)
 }
