@@ -26,7 +26,42 @@ const curves={
  'Свой':JSON.parse(store.myCurve||'[0,0,0,0,0,0,0,0,0,0]')
 };
 const freq=[31,62,125,250,500,1000,2000,4000,8000,16000];
-let fx={...baseSound,...JSON.parse(store.audioFX||'{}')};
+function loadSound(key){
+ try{
+  const sound=JSON.parse(store[key]||'null');
+  if(sound&&Array.isArray(sound.curve)&&sound.curve.length===10)return {...baseSound,...sound}
+ }catch{}
+ return null
+}
+let fx=loadSound('audioFX')||structuredClone(baseSound),soundKey='',beforeEditing=null;
+function selectSound(t){
+ beforeEditing=null;
+ const key='trackSound.'+t.key;
+ const saved=loadSound(key);
+ const reload=!!soundKey||!!saved;
+ soundKey=saved?key:'';
+ $('trackOnly').checked=!!saved;
+ $('trackOnly').disabled=!t.hasAudio;
+ setText('memoryTitle',t.artist+' — '+t.title);
+ if(reload){
+  fx=saved||loadSound('audioFX')||structuredClone(baseSound);
+  updateStudio(false)
+ }
+}
+$('trackOnly').onchange=()=>{
+ if(!current)return;
+ if($('trackOnly').checked){
+  if(beforeEditing){
+   write('audioFX',beforeEditing);
+   beforeEditing=null
+  }
+  soundKey='trackSound.'+current.key;
+  updateStudio()
+ }else{
+  if(soundKey)localStorage.removeItem(storageKey(soundKey));
+  selectSound(current)
+ }
+};
 let graph,stretch,attempt=0,workletLoading=false,lastShift=0,idleAudio=0;
 function parkAudio(){
  clearTimeout(idleAudio);
@@ -176,8 +211,11 @@ function plotBands(){
  $('eqLine').setAttribute('d',path);
  $('eqShade').setAttribute('d',path+' V260 H0Z')
 }
-function updateStudio(){
- store.audioFX=JSON.stringify(fx);
+function updateStudio(persist=true){
+ if(persist){
+  try{store[soundKey||'audioFX']=JSON.stringify(fx)}
+  catch{notify(tr('Локальное хранилище заполнено.'),true)}
+ }
  $('process').checked=fx.on;$('lockTone').checked=fx.lock;
  for(const id of ['speed','pitch','room','echo','pan','width','preamp']){
   $(id).value=fx[id];bar(id);
@@ -197,7 +235,7 @@ function updateStudio(){
  $('fx').classList.toggle('enabled',!!effect);
  $('eq').classList.toggle('enabled',fx.on&&(!!fx.preamp||fx.curve.some(Boolean)));
  if(!fx.on){$('fxLabel').textContent=tr('Эффекты')}
- audioSettings()
+ audioSettings();window.dispatchEvent(new Event('aoi-sound'))
 }
 for(const [name,v] of Object.entries(rates)){
  const b=el('button','',tr(name));b.dataset.preset=name;b.append(el('small','',(v[0]/100).toFixed(2)+'×'));
@@ -230,6 +268,7 @@ $('process').onchange=()=>{fx.on=$('process').checked;updateStudio()};
 on('saveEq',()=>{curves.Свой=[...fx.curve];store.myCurve=JSON.stringify(fx.curve);store.myPre=fx.preamp;fx.eq='Свой';updateStudio();notify(tr('Твой эквалайзер сохранён'))});
 on('neutral',()=>{fx={...baseSound,curve:Array(10).fill(0)};updateStudio()});
 function studio(eq){
+ if(!$('effects').open&&!soundKey)beforeEditing=structuredClone(fx);
  $('rack').hidden=eq;$('eqRack').hidden=!eq;
  $('fxTab').classList.toggle('chosen',!eq);$('eqTab').classList.toggle('chosen',eq);
  if(!$('effects').open)$('effects').showModal()

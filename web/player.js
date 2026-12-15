@@ -244,6 +244,7 @@ $$('[data-act]').forEach(n=>n.onclick=()=>{
   case 'list':showShelves([t]);break;
   case 'remove':scope.keys=scope.keys.filter(k=>k!==t.key);write('books',books);filter();break;
   case 'search':setStage(false);$('all').click();$('query').value=t.artist;$('query').oninput();break;
+  case 'card':openCard(t);break;
   case 'save':openDownloads(t);break
  }
 });

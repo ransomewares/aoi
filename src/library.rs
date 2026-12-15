@@ -5,6 +5,63 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime};
+
+fn write_card(lib: &Library, data: &str, title: &str) -> Result<()> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    ensure!(data.len() < 16_000_000, "Card too large");
+    let bytes = STANDARD.decode(data)?;
+    ensure!(
+        bytes.len() > 32 && bytes.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"),
+        "PNG"
+    );
+    let w = u32::from_be_bytes(bytes[16..20].try_into()?);
+    let h = u32::from_be_bytes(bytes[20..24].try_into()?);
+    ensure!(
+        matches!(
+            (w, h),
+            (1080, 1080) | (1080, 1920) | (1920, 1080) | (1920, 640)
+        ),
+        "Card size"
+    );
+    let folder = lib.cfg().folder.join("Cards");
+    lib.check(&folder)?;
+    fs::create_dir_all(&folder)?;
+    lib.check(&folder)?;
+    let clean: String = title
+        .chars()
+        .filter(|c| !c.is_control() && !r#"<>:"/\|?*"#.contains(*c))
+        .take(80)
+        .collect();
+    let mut temp = tempfile::NamedTempFile::new_in(&folder)?;
+    temp.write_all(&bytes)?;
+    for i in 1..=9999 {
+        let suffix = if i == 1 {
+            String::new()
+        } else {
+            format!(" ({i})")
+        };
+        let path = folder.join(format!("aoi - {}{suffix}.png", clean.trim()));
+        match temp.persist_noclobber(path) {
+            Ok(_) => return Ok(()),
+            Err(e) if e.error.kind() == std::io::ErrorKind::AlreadyExists => temp = e.file,
+            Err(e) => return Err(e.error.into()),
+        }
+    }
+    bail!("Too many copies")
+}
+
+#[tauri::command]
+pub async fn save_card(
+    app: AppHandle,
+    data: String,
+    title: String,
+) -> std::result::Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        write_card(&app.state::<Library>(), &data, &title).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Settings {
     folder: PathBuf,

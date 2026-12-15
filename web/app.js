@@ -1,6 +1,8 @@
 'use strict';
 const $=id=>document.getElementById(id), $$=sel=>[...document.querySelectorAll(sel)];
 const paths={
+ focus:'M4 10V5a1 1 0 0 1 1-1h5M14 4h5a1 1 0 0 1 1 1v5M20 14v5a1 1 0 0 1-1 1h-5M10 20H5a1 1 0 0 1-1-1v-5',
+ share:'M12 15V3m-4 4 4-4 4 4M6 10H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1',
  user:'M20 21v-2a6 6 0 00-6-6h-4a6 6 0 00-6 6v2 M16 7a4 4 0 11-8 0 4 4 0 118 0',
  stack:'M3 7l9-4 9 4-9 4-9-4z M3 12l9 4 9-4M3 17l9 4 9-4',
 
@@ -314,7 +316,7 @@ function pick(t,autoplay=false,why='direct'){
  // Selection stays immediate. Don't start a media pipeline for every key repeat.
  const commit=()=>{
   if(n!==token||t!==current)return;
-  selectedTrack(t,why);
+  selectSound(t);selectedTrack(t,why);window.dispatchEvent(new Event('aoi-track'));
   if(rapid&&why!=='resume')coverTimer=setTimeout(()=>{if(n===token)showArt()},170);else showArt();
   if(!t.hasAudio)return;
   player.src='http://beats.localhost/audio/'+version+'/'+t.id;
@@ -331,7 +333,7 @@ async function showArt(){
  $('expand').hidden=$('dimensions').hidden=true;
  const emptyArt=()=>{
   URL.revokeObjectURL(image.src);image.hidden=true;image.removeAttribute('src');
-  ambientArt(null)
+  ambientArt(null);window.dispatchEvent(new Event('aoi-art'))
  };
  if(t.scanArt){
   const v=version;artRequest=new AbortController();
@@ -370,7 +372,7 @@ async function showArt(){
  image=incoming;image.id='image';old.after(image);
  $('expand').hidden=$('dimensions').hidden=false;
  $('dimensions').textContent=image.naturalWidth+' × '+image.naturalHeight+'  ·  '+art.ext.toUpperCase();
- revealArt(old,image);artReady(blob,rev)
+ revealArt(old,image);artReady(blob,rev);window.dispatchEvent(new Event('aoi-art'))
 }
 function cycle(dir){artIndex.set(current.id,((artIndex.get(current.id)||0)+dir+current.pics.length)%current.pics.length);rememberArt();showArt();render(true)}
 on('prevImage',()=>cycle(-1));on('nextImage',()=>cycle(1));

@@ -60,7 +60,8 @@ pub fn round(w: &tauri::Window) {
     if let (Ok(hwnd), Ok(size), Ok(scale)) = (w.hwnd(), w.outer_size(), w.scale_factor()) {
         let d = (32. * scale).round() as i32;
         unsafe {
-            let region = if w.is_maximized().unwrap_or(false) {
+            let region = if w.is_maximized().unwrap_or(false) || w.is_fullscreen().unwrap_or(false)
+            {
                 null_mut()
             } else {
                 CreateRoundRectRgn(0, 0, size.width as i32 + 1, size.height as i32 + 1, d, d)

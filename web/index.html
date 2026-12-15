@@ -4,8 +4,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' http://beats.localhost https://a.ppy.sh https://osu.ppy.sh/images/layout/ blob: data:; media-src 'self' http://beats.localhost; connect-src 'self' https://api.github.com/repos/ransomewares/aoi/releases/latest https://*.workers.dev http://beats.localhost http://ipc.localhost ipc: blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>aoi</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css"><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="panorama.css"><link rel="stylesheet" href="updates.css">
-<script defer src="stretch.js"></script><script defer src="locale.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="marks.js"></script><script defer src="player.js"></script><script defer src="window.js"></script><script defer src="sync.js"></script><script defer src="cloud.js"></script><script defer src="connect.js"></script><script defer src="design.js"></script><script defer src="updates.js"></script></head>
+<link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css"><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="panorama.css"><link rel="stylesheet" href="updates.css"><link rel="stylesheet" href="listening.css">
+<script defer src="stretch.js"></script><script defer src="locale.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="marks.js"></script><script defer src="player.js"></script><script defer src="window.js"></script><script defer src="sync.js"></script><script defer src="cloud.js"></script><script defer src="connect.js"></script><script defer src="design.js"></script><script defer src="updates.js"></script><script defer src="listening.js"></script><script defer src="cards.js"></script></head>
 <body class="boot">
 <header data-tauri-drag-region>
  <div class="brand" data-tauri-drag-region><button class="brandMark" title="Оформление"></button>aoi</div>
@@ -46,7 +46,7 @@
  <section id="right">
   <div id="haze"><div class="bloom"></div><div class="bloom"></div></div>
   <div id="panel" hidden>
-   <div class="row cap"><span class="overline"><span class="signal" data-icon="wave"></span><canvas id="spectrum" width="72" height="48" aria-hidden="true"></canvas><span id="playStatus">Сейчас играет</span></span><div class="grow"></div><button id="sleep" class="icon" data-icon="moon" title="Таймер сна"></button><button id="queue" class="plain" data-icon="queue">Очередь</button></div>
+   <div class="row cap"><span class="overline"><span class="signal" data-icon="wave"></span><canvas id="spectrum" width="72" height="48" aria-hidden="true"></canvas><span id="playStatus">Сейчас играет</span></span><div class="grow"></div><button id="immerse" class="icon" data-icon="focus" title="Режим погружения (F11)"></button><button id="sleep" class="icon" data-icon="moon" title="Таймер сна"></button><button id="queue" class="plain" data-icon="queue">Очередь</button></div>
    <div id="artBox">
     <div id="record" aria-hidden="true"><canvas id="recordLabel" width="256" height="256"></canvas></div>
     <div id="noBg"><span data-icon="disc"></span><span>Нет фона</span></div>
@@ -132,8 +132,9 @@
 <div id="bands"><svg id="eqPlot" viewBox="0 0 1000 240" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="eqFill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="currentColor" stop-opacity=".24"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path id="eqShade" fill="url(#eqFill)"/><path id="eqLine" vector-effect="non-scaling-stroke" fill="none" stroke="currentColor" stroke-width="2"/></svg></div>
 <div class="row slider"><label for="preamp">Усиление</label><input id="preamp" type="range" min="-12" max="8" value="0" step=".5"><output id="preampVal"></output></div>
 <div class="row"><p class="grow">Двойной клик по ползунку сбросит значение</p><button id="saveEq" class="plain">Сохранить свой</button></div></section>
+<label class="setting" id="soundMemory"><span>Свой звук для этого трека<small class="el" id="memoryTitle"></small></span><input type="checkbox" id="trackOnly"></label>
 <div class="row fxFoot"><label class="setting"><input type="checkbox" id="process">Обработка</label><div class="grow"></div><button class="plain" id="neutral">Сбросить всё</button><button class="mini" id="doneFx">Готово</button></div></dialog>
-<div class="menu" id="context" hidden><button data-act="next" data-icon="next">Включить следующим</button><button data-act="queue" data-icon="queue">Добавить в очередь</button><button data-act="list" data-icon="plus">В плейлист</button><button data-act="remove" data-icon="close">Убрать из плейлиста</button><button data-act="search" data-icon="search">Треки исполнителя</button><button data-act="save" data-icon="download">Скачать</button></div>
+<div class="menu" id="context" hidden><button data-act="next" data-icon="next">Включить следующим</button><button data-act="queue" data-icon="queue">Добавить в очередь</button><button data-act="list" data-icon="plus">В плейлист</button><button data-act="remove" data-icon="close">Убрать из плейлиста</button><button data-act="search" data-icon="search">Треки исполнителя</button><button data-act="card" data-icon="share">Карточка трека</button><button data-act="save" data-icon="download">Скачать</button></div>
 <dialog id="cloud">
  <div class="row bar"><h2 class="grow">Профиль osu!</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
  <div id="signedOut">
@@ -156,13 +157,19 @@
 <dialog id="prefs">
  <div class="row bar"><h2 class="grow">Настройки</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
  <button id="cloudOpen" class="row"><span class="avatar guest" data-icon="user"></span><span class="grow el"><strong id="cloudLabel">Войти через osu!</strong><small id="cloudSub">Избранное, плейлисты и оформление</small></span><span data-icon="right"></span></button>
- <div class="row choices" id="prefTabs"><button data-page="general">Основные</button><button data-page="folders">Файлы</button><button data-page="keys">Клавиши</button></div>
+ <div class="row choices" id="prefTabs"><button data-page="general">Основные</button><button data-page="folders">Файлы</button><button data-page="keys">Клавиши</button><button data-page="discordPage">Discord</button></div>
  <section id="general"><div class="setting"><span>Язык</span><div class="languagePick"><button lang="ru" data-language="ru">Русский</button><button lang="en" data-language="en">English</button></div></div>
  <label class="setting">Запоминать трек и позицию<input type="checkbox" id="remember"></label>
 <label class="setting">Автоматически играть следующий трек<input type="checkbox" id="autonext"></label>
 <label class="setting">При сворачивании скрывать окно в трей<input type="checkbox" id="tray"></label>
 <label class="setting">Плавные анимации<input type="checkbox" id="animateUI"></label>
 <label class="setting"><span>Аппаратное ускорение<small>После перезапуска · плавнее анимации, выше расход памяти</small></span><input type="checkbox" id="hardware" disabled></label></section>
+ <section id="discordPage" hidden>
+  <label class="setting">Discord Rich Presence<input type="checkbox" id="discordOn"></label>
+  <p>Показывать в Discord название трека, исполнителя, эффект, время и ссылку на карту. При паузе статус исчезает.</p>
+  <div class="row discordPreview"><span data-icon="wave"></span><div class="grow el"><strong class="el" id="discordTitle"></strong><small class="el" id="discordArtist"></small></div></div>
+  <p id="discordState" role="status"></p>
+ </section>
  <section id="keys" hidden></section><section id="folders" hidden>
 <h3>Куда сохранять</h3>
  <div class="path row"><span class="grow" id="output"></span><button class="plain" id="changeFolder">Изменить</button></div>
@@ -174,7 +181,7 @@
  <div class="path row"><span class="grow" id="source"></span><button class="plain" id="changeSource">Изменить</button></div>
  <div class="row"><p id="sourceInfo" class="grow"></p><button id="auto" class="plain">Выбрать другую</button></div>
  </section>
- <div class="footnote row"><span id="appVersion">aoi 3.2.2</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
+ <div class="footnote row"><span id="appVersion">aoi 3.3.0</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
 </dialog>
 <dialog id="updatePrompt" aria-labelledby="updateTitle">
  <div class="row bar"><h2 class="grow" id="updateTitle">Доступно обновление</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
@@ -182,6 +189,24 @@
  <p>Скачай новую версию с GitHub. Когда закончишь слушать, закрой плеер и замени старый aoi.exe новым. Настройки и плейлисты сохранятся.</p>
  <div class="row updateActions"><button class="plain" id="releasePage">Что нового</button><button class="mini" id="releaseDownload" data-icon="download">Скачать aoi.exe</button></div>
  <p id="updateError" role="status" hidden></p>
+</dialog>
+<dialog id="immersion" aria-labelledby="cinemaTitle">
+ <div id="cinemaArt"></div>
+ <div class="row cinemaTop"><strong>aoi</strong><span class="grow"></span><button class="icon" id="cinemaShare" data-icon="share" title="Карточка трека"></button><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
+ <div class="cinemaBottom">
+  <div class="row cinemaInfo">
+   <div class="grow"><h2 id="cinemaTitle"></h2><p id="cinemaArtist" class="el"></p></div>
+   <div class="row cinemaKeys"><button id="cinemaPrev" class="icon" data-icon="prev" title="Предыдущий трек"></button><button id="cinemaPlay" data-icon="play" title="Слушать / пауза"></button><button id="cinemaNext" class="icon" data-icon="next" title="Следующий трек"></button></div>
+  </div>
+  <div class="row cinemaTimeline"><time id="cinemaTime"></time><div class="grow"><canvas id="cinemaWave"></canvas><input id="cinemaSeek" type="range" min="0" max="10000" value="0" aria-label="Позиция в треке"></div><time id="cinemaEnd"></time></div>
+ </div>
+</dialog>
+<dialog id="cardDialog" aria-labelledby="cardHeading">
+ <div class="row bar"><h2 id="cardHeading" class="grow">Карточка трека</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
+ <div id="cardPreview"><canvas id="socialCanvas" width="1" height="1"></canvas></div>
+ <div id="cardShapes" class="row choices"><button data-card="square">1:1</button><button data-card="story">9:16</button><button data-card="wide">16:9</button><button data-card="banner">3:1</button></div>
+ <div class="row cardFoot"><small class="grow" id="cardSize"></small><button class="plain" id="copyCard">Копировать</button><button id="saveCard" class="mini" data-icon="download">Скачать PNG</button></div>
+ <p hidden id="cardMessage" role="status"></p>
 </dialog>
 <dialog id="credits"><div class="row bar"><h2 class="grow">Лицензии</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><pre id="legal"></pre></dialog>
 <dialog id="viewer"><img alt="Фон карты в полном размере" id="full"><button class="glass icon exit" data-icon="close" title="Закрыть"></button><button id="fullSave" class="mini" data-icon="download">Скачать фон</button></dialog>

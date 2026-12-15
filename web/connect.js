@@ -68,7 +68,7 @@ let peaks=null,waveTimer=0,waveRequest=null,waveKey=-1;
 const inStage=()=>focusMode&&!document.body.classList.contains('compact');
 const libraryWave=$('libraryWave'),waveCache=new Map();
 libraryWave.checked=read('libraryWave',true);
-function waveVisible(){return !document.body.classList.contains('compact')&&(focusMode||libraryWave.checked)}
+function waveVisible(){return !document.body.classList.contains('compact')&&(focusMode||libraryWave.checked||$('immersion').open)}
 function trackInStage(){
  peaks=waveCache.get(current.key)||null;clearTimeout(waveTimer);waveRequest?.abort();waveKey=-1;paintWave();renderFollowing()
 }

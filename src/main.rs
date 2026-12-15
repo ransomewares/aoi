@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 mod desktop;
 mod library;
+mod presence;
 mod streaming;
 use anyhow::{bail, ensure, Context, Result};
 use library::Library;
@@ -76,6 +77,12 @@ fn toggle_mini(app: &AppHandle, win: &WebviewWindow, frame: &Frame) -> Result<()
         *bounds = Some((pos, size, full));
     }
     reply(app, json!({"type":"compact","compact":bounds.is_some()}));
+    Ok(())
+}
+#[tauri::command]
+fn immersive(win: WebviewWindow, enabled: bool) -> std::result::Result<(), String> {
+    win.set_fullscreen(enabled).map_err(|e| e.to_string())?;
+    desktop::round(&win.as_ref().window());
     Ok(())
 }
 fn dispatch(app: &AppHandle, msg: Value) -> Result<()> {
@@ -196,6 +203,7 @@ async fn message(app: AppHandle, msg: Value) {
     }
 }
 fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    presence::init(app.handle());
     let name = MenuItem::with_id(app, "name", "aoi", false, None::<&str>)?;
     let play = MenuItem::with_id(app, "toggle", "Слушать", true, None::<&str>)?;
     let prev = MenuItem::with_id(app, "previous", "Предыдущий", true, None::<&str>)?;
@@ -325,6 +333,9 @@ fn main() {
             export_files,
             desktop::account,
             desktop::hardware,
+            presence::discord,
+            immersive,
+            library::save_card,
             desktop::open_update
         ])
         .on_window_event(|w, event| match event {
