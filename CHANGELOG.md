@@ -12,6 +12,14 @@
 
 <!-- Следующую правку опиши здесь. Для релиза перенеси готовые пункты в раздел с номером версии. -->
 
+## 4.1.0 · Светомузыка
+
+*15 декабря 2026*
+
+Выбери папку в [установщике aoi](https://github.com/ransomewares/aoi/releases/download/v4.1.0/aoi-setup.exe), открой любимую карту и попробуй **Оформление → Из обложки**. Цвета плеера меняются вместе с песней.
+
+![Установщик aoi 4.1](https://raw.githubusercontent.com/ransomewares/aoi/v4.1.0/docs/images/setup-ru.png)
+
 ### Добавлено
 
 - **Собственный установщик aoi** с виниловой пластинкой, выбором папки, ярлыком на рабочем столе и переключением языка. Для запуска без установки по-прежнему доступен отдельный `aoi.exe`.
@@ -21,6 +29,19 @@
 
 - В панорамном плеере обложка плавно переходит в подсветку, у очереди появилась полупрозрачная панель с нумерацией. Оттенки звуковой волны и кнопки воспроизведения подстраиваются под рисунок.
 - Кнопка обновления учитывает способ установки. Для установленной копии она предложит установщик, для портативной — отдельный файл плеера.
+
+В разделе **Все** через 700 мс после остановки ввода текст подходящего запроса отправляется в osu! через сервер aoi. Плеер пропускает уже установленные наборы. В избранном, плейлистах и коллекциях поиск остаётся локальным.
+
+<details>
+<summary><b>English · Sound and light</b></summary>
+
+- Run **aoi-setup.exe** to choose an installation folder and desktop shortcut. The English and Russian installer includes the player. Keep using **aoi.exe** if you prefer a portable copy.
+- Search **All** to see up to eight suggestions from osu! when three or fewer local tracks match. Click a result to open the beatmapset in your browser. Already installed sets are filtered out locally.
+- Suggestions are on by default. After a 700 ms pause, eligible search text is sent to osu! through aoi’s server. Turn off **Settings → General → Suggestions from osu!** for local search only. Search within favorites, playlists and collections stays local.
+- A new artwork palette colors the waveform, playback button and light around the cover. The wide player gives the queue a translucent panel with numbered tracks.
+- Updates now offer the right download for your installed or portable copy.
+
+</details>
 
 ## 4.0.0 · Свой ритм
 
