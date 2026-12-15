@@ -1,0 +1,34 @@
+/* Keep the glow local to the update control. Only its opacity moves. */
+header #updateBadge{
+ position:relative;flex:none;margin-left:6px;gap:6px;height:31px;padding:0 12px;
+ color:var(--pink);border:1px solid color-mix(in srgb,var(--pink) 42%,transparent);
+ background:color-mix(in srgb,var(--pink) 13%,var(--surface));
+ border-radius:99px;font-size:12px;font-weight:760;letter-spacing:-.12px
+}
+#updateBadge .i{height:15px;width:15px;stroke-width:2.2}
+#updateBadge:before{
+ content:'';position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
+ box-shadow:0 0 15px -2px color-mix(in srgb,var(--pink) 52%,transparent);opacity:.82
+}
+@media(prefers-reduced-motion:no-preference){
+ :root:not(.still) #updateBadge:before{animation:updateLight 2.6s ease-in-out 2}
+ @keyframes updateLight{0%,100%{opacity:.82}40%{opacity:.28}75%{opacity:1}}
+}
+header #updateBadge:is(:hover,:focus-visible){background:var(--pink);color:var(--ink)}
+.compact #updateBadge{display:none}
+@media(max-width:1099px){
+ header #updateBadge{width:31px;padding:0;margin-left:1px}
+ #updateBadge span{display:none}
+}
+#prefs #checkUpdate{margin-left:14px;color:var(--pink);font-size:12px;padding:3px 4px;white-space:normal}
+#prefs #checkUpdate:hover{background:var(--wash)}
+#updatePrompt{width:min(420px,92vw)}
+#versionStep{gap:11px;background:var(--veil);border:1px solid var(--thin);padding:14px 18px;border-radius:14px;font-variant-numeric:tabular-nums;color:var(--muted)}
+#versionStep strong{font-size:17px;color:var(--pink)}
+#versionStep svg{width:16px}
+#updatePrompt p{line-height:1.6;margin:16px 0 0;color:var(--soft)}
+#updatePrompt .updateActions{justify-content:space-between;margin-top:22px;gap:12px}
+#updatePrompt #releaseDownload{background:var(--pink);color:var(--ink);height:40px;padding-inline:16px;font-size:13px;border-radius:13px}
+#updatePrompt #releaseDownload:hover{filter:brightness(1.09)}
+#updatePrompt #releasePage{color:var(--soft)}
+#updatePrompt #updateError{color:var(--pink)}

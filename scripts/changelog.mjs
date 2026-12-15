@@ -38,7 +38,7 @@ export function notes(text, tag, projectVersion, repository = 'ransomewares/aoi'
     '## ' + heading,
     body,
     '---',
-    '**Windows x64** · [Скачать aoi.exe](' + url + '/releases/download/' + tag + '/aoi.exe) · [Все изменения](' + url + '/blob/main/CHANGELOG.md)',
+    '**Windows x64** · [Скачать aoi.exe](' + url + '/releases/download/' + tag + '/aoi.exe) · [Последняя версия / Latest](' + url + '/releases/latest) · [Все изменения](' + url + '/blob/main/CHANGELOG.md)',
     'Для обновления закрой плеер и замени прошлый `aoi.exe` новым. / To update, close aoi and replace the old executable.'
   ].join('\n\n') + '\n';
 }

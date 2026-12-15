@@ -1,15 +1,16 @@
 <!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' http://beats.localhost https://a.ppy.sh https://osu.ppy.sh/images/layout/ blob: data:; media-src 'self' http://beats.localhost; connect-src 'self' https://*.workers.dev http://beats.localhost http://ipc.localhost ipc: blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' http://beats.localhost https://a.ppy.sh https://osu.ppy.sh/images/layout/ blob: data:; media-src 'self' http://beats.localhost; connect-src 'self' https://api.github.com/repos/ransomewares/aoi/releases/latest https://*.workers.dev http://beats.localhost http://ipc.localhost ipc: blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>aoi</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css"><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="panorama.css">
-<script defer src="stretch.js"></script><script defer src="locale.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="marks.js"></script><script defer src="player.js"></script><script defer src="window.js"></script><script defer src="sync.js"></script><script defer src="cloud.js"></script><script defer src="connect.js"></script><script defer src="design.js"></script></head>
+<link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css"><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="panorama.css"><link rel="stylesheet" href="updates.css">
+<script defer src="stretch.js"></script><script defer src="locale.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="marks.js"></script><script defer src="player.js"></script><script defer src="window.js"></script><script defer src="sync.js"></script><script defer src="cloud.js"></script><script defer src="connect.js"></script><script defer src="design.js"></script><script defer src="updates.js"></script></head>
 <body class="boot">
 <header data-tauri-drag-region>
  <div class="brand" data-tauri-drag-region><button class="brandMark" title="Оформление"></button>aoi</div>
  <span class="divider"></span><button id="status" class="plain" title="Открыть папку osu!"><i></i><span id="sourceKind">Папка osu!</span><span data-icon="down"></span></button>
+ <button id="updateBadge" data-icon="download" hidden><span></span></button>
  <nav id="switchView"><button id="toLibrary" class="active" data-icon="stack">Медиатека</button><button id="toStage" data-icon="wave">Плеер</button></nav>
  <div class="grow" data-tauri-drag-region></div>
  <button class="plain" id="open" data-icon="folder">Мои файлы</button><span class="divider"></span>
@@ -173,7 +174,14 @@
  <div class="path row"><span class="grow" id="source"></span><button class="plain" id="changeSource">Изменить</button></div>
  <div class="row"><p id="sourceInfo" class="grow"></p><button id="auto" class="plain">Выбрать другую</button></div>
  </section>
- <div class="footnote row">aoi 3.2.1<div class="grow"></div><button id="licenses">Лицензии</button></div>
+ <div class="footnote row"><span id="appVersion">aoi 3.2.2</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
+</dialog>
+<dialog id="updatePrompt" aria-labelledby="updateTitle">
+ <div class="row bar"><h2 class="grow" id="updateTitle">Доступно обновление</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
+ <div id="versionStep" class="row"><span id="oldVersion"></span><span data-icon="right"></span><strong id="newVersion"></strong></div>
+ <p>Скачай новую версию с GitHub. Когда закончишь слушать, закрой плеер и замени старый aoi.exe новым. Настройки и плейлисты сохранятся.</p>
+ <div class="row updateActions"><button class="plain" id="releasePage">Что нового</button><button class="mini" id="releaseDownload" data-icon="download">Скачать aoi.exe</button></div>
+ <p id="updateError" role="status" hidden></p>
 </dialog>
 <dialog id="credits"><div class="row bar"><h2 class="grow">Лицензии</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><pre id="legal"></pre></dialog>
 <dialog id="viewer"><img alt="Фон карты в полном размере" id="full"><button class="glass icon exit" data-icon="close" title="Закрыть"></button><button id="fullSave" class="mini" data-icon="download">Скачать фон</button></dialog>

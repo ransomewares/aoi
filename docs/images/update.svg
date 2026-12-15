@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="270" height="68" viewBox="0 0 270 68" role="img" aria-labelledby="title">
+  <title id="title">Обновить aoi · Update aoi</title>
+  <defs>
+    <linearGradient id="tint" x2="1" y2=".6">
+      <stop stop-color="#4f283c"/><stop offset="1" stop-color="#241823"/>
+    </linearGradient>
+    <filter id="halo" x="-15%" y="-70%" width="130%" height="240%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+  </defs>
+  <rect x="14" y="12" width="242" height="44" rx="22" fill="#ff74ad" opacity=".45" filter="url(#halo)"/>
+  <rect x="14" y="12" width="242" height="44" rx="22" fill="url(#tint)" stroke="#d87ca2"/>
+  <path d="M40 24v13m-5-5 5 5 5-5m-13 6v3q0 2 2 2h12q2 0 2-2v-3" stroke="#ffa8c7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="148" y="39" text-anchor="middle" fill="#ffd7e8" font-size="15" font-weight="bold" font-family="Segoe UI,Arial,sans-serif">Обновить aoi · Update</text>
+</svg>

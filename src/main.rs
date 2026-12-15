@@ -324,7 +324,8 @@ fn main() {
             message,
             export_files,
             desktop::account,
-            desktop::hardware
+            desktop::hardware,
+            desktop::open_update
         ])
         .on_window_event(|w, event| match event {
             WindowEvent::CloseRequested { api, .. } => {

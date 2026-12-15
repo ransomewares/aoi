@@ -1,6 +1,6 @@
 {
   "productName": "aoi",
-  "version": "3.2.1",
+  "version": "3.2.2",
   "identifier": "local.aoi.player",
   "build": {
     "frontendDist": "web"

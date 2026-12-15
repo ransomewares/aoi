@@ -26,10 +26,10 @@ globalThis.fetch=async (url,opts)=>{
  return Response.json({id:uid,username:'test'})
 }
 const hex=b=>Buffer.from(b).toString('hex')
-async function login(lang='ru'){
+async function login(lang='ru',updates=false){
  const verifier=hex(crypto.getRandomValues(new Uint8Array(32)))
  const challenge=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)))
- const start=await run('/oauth/start?challenge='+challenge+'&lang='+lang)
+ const start=await run('/oauth/start?challenge='+challenge+'&lang='+lang+(updates?'&updates=1':''))
  const next=new URL(start.headers.get('Location'))
  assert.equal(next.searchParams.get('scope'),'identify')
  assert.equal(next.searchParams.get('client_id'),'42')
@@ -38,6 +38,8 @@ async function login(lang='ru'){
  const cookie={Cookie:start.headers.getSetCookie().map(s=>s.split(';')[0]).join('; ')}
  const reply=await run(cb,'GET','',null,cookie)
  const html=await reply.text()
+ assert.equal(html.includes('https://github.com/ransomewares/aoi/releases/latest'),!updates&&!failAt)
+ if(!updates&&!failAt)assert.ok(html.includes(lang==='en'?'Update aoi':'Обновить aoi'))
  assert.equal(reply.headers.get('Content-Language'),lang)
  if(lang==='en')assert.match(html,/Enter this code only in your aoi player/)
  assert.equal((await run(cb,'GET','',null,cookie)).status,400)
@@ -75,7 +77,7 @@ assert.equal((await run(endpoint,'PUT',token,{...profile,root:'private'},{'If-Ma
 const second=await login('en')
 assert.deepEqual((await (await run(endpoint,'GET',second)).json()).profile,profile)
 uid=202
-const other=await login()
+const other=await login('ru',true)
 assert.equal((await (await run(endpoint,'GET',other)).json()).profile,null)
 assert.equal((await run('/v1/logout','POST',token)).status,200)
 assert.equal((await run(endpoint,'GET',token)).status,401)

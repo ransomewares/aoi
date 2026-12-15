@@ -1,6 +1,15 @@
 'use strict';
 // Only UI strings are localized. Song, artist and playlist names stay as imported.
 const english = {
+ "Проверить обновления": "Check for updates",
+ "Проверяю…": "Checking…",
+ "Версия актуальна": "Up to date",
+ "Повторить проверку": "Check again",
+ "Не удалось проверить обновления. Попробуй позже.": "Couldn’t check for updates. Try again later.",
+ "Доступно обновление": "Update available",
+ "Что нового": "What’s new",
+ "Скачать aoi.exe": "Download aoi.exe",
+ "Скачай новую версию с GitHub. Когда закончишь слушать, закрой плеер и замени старый aoi.exe новым. Настройки и плейлисты сохранятся.": "Download the latest version from GitHub. When you’re done listening, close aoi and replace the old aoi.exe with the new file. Your settings and playlists will be preserved.",
  "Новый год": "New Year",
  "Мику": "Miku",
  "Тето": "Teto",

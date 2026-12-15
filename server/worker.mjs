@@ -17,13 +17,15 @@ const base = {
 }
 const json = (body,status=200) => Response.json(body,{status,headers:base})
 const fail = (status, error) => json({error},status)
-function renderPage(en,text,code='',status=200,note=''){
+function renderPage(en,text,code='',status=200,note='',legacy=false){
   const hint=en?'Enter this code only in your aoi player within 3 minutes. Don’t share it with anyone.':'Введи код только в своём плеере aoi в течение 3 минут. Никому его не отправляй.'
+  const update=legacy&&code?'<aside><p>'+(en?'Finish signing in first. Then update aoi to get new release alerts in the player.':'Сначала заверши вход. Затем обнови aoi, чтобы узнавать о новых версиях прямо в плеере.')+'</p><a href="https://github.com/ransomewares/aoi/releases/latest" rel="noopener noreferrer" target="_blank">'+(en?'Update aoi':'Обновить aoi')+' ↗</a></aside>':''
   return new Response(`<!doctype html><html lang="${en?'en':'ru'}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>aoi · osu!</title><style>body{background:#101014;color:#f5f4fb;font:17px/1.6 system-ui;margin:0;display:grid;place-items:center;min-height:100vh}
   main{text-align:center;width:min(440px,83vw)}b{font-size:30px;color:#ff88ac;letter-spacing:-1px}h1{font-size:26px;line-height:1.3}
   p{color:#aaaab7;font-size:15px}strong{padding:10px 24px 12px;display:inline-block;font:600 36px/1.6 ui-monospace,monospace;letter-spacing:.13em;background:#25242b;border-radius:20px;user-select:all}</style>
-  <main><b>aoi</b><h1>${text}</h1>${code?'<strong>'+code+'</strong><p>'+hint+'</p>':''}${note?'<p>'+note+'</p>':''}</main></html>`,{status,headers:{...base,'Content-Type':'text/html; charset=utf-8','Content-Language':en?'en':'ru'}})
+  <style>aside{margin:28px 0;padding:16px 0;border-top:1px solid #ffffff16}aside p{font-size:14px}a{display:inline-block;padding:8px 18px;font-size:14px;font-weight:650;text-decoration:none;color:#ff9ebe;background:#ff76a415;border-radius:22px;border:1px solid #ff88ac55;box-shadow:0 0 16px #ff76a429}a:hover,a:focus-visible{background:#ff9ebe;color:#1e111a}</style>
+  <main><b>aoi</b><h1>${text}</h1>${code?'<strong>'+code+'</strong><p>'+hint+'</p>':''}${note?'<p>'+note+'</p>':''}${update}</main></html>`,{status,headers:{...base,'Content-Type':'text/html; charset=utf-8','Content-Language':en?'en':'ru'}})
 }
 const stmt=(db,query,...args)=>db.prepare(query).bind(...args)
 async function body(req,limit=2048){
@@ -88,6 +90,7 @@ async function route(req,env){
     const flags='; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=600'
     headers.append('Set-Cookie','__Host-aoi='+nonce+flags)
     headers.append('Set-Cookie','__Host-aoi-lang='+(en?'en':'ru')+flags)
+    headers.append('Set-Cookie','__Host-aoi-legacy='+(url.searchParams.get('updates')==='1'?'0':'1')+flags)
     return new Response(null,{status:302,headers})
   }
   if(path==='/oauth/callback'&&method==='GET'){
@@ -110,7 +113,8 @@ async function route(req,env){
       stage=en?'Saving the aoi code':'Сохранение кода aoi'
       const pin=String(crypto.getRandomValues(new Uint32Array(1))[0]%100000000).padStart(8,'0')
       await stmt(db,'UPDATE login SET proof=?,uid=?,name=?,expires=? WHERE challenge=?',await digest(row.challenge+pin),me.id,me.username.slice(0,64),now()+180,row.challenge).run()
-      return page('Подтверди вход в плеере','Confirm sign-in in aoi',pin)
+      const legacy=/(?:^|;\s*)__Host-aoi-legacy=1(?:;|$)/.test(req.headers.get('Cookie')||'')
+      return page('Подтверди вход в плеере','Confirm sign-in in aoi',pin,200,'',legacy)
     }catch(error){
       const status=error instanceof ProviderError?error.status:0
       const reason=status?' · HTTP '+status:error?.name==='TimeoutError'?(en?' · timed out':' · время ожидания истекло'):''

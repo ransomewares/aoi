@@ -210,6 +210,39 @@ fn server(s: &str) -> bool {
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
         })
 }
+fn open_browser(url: &str) -> Result<()> {
+    let path: Vec<u16> = url.encode_utf16().chain([0]).collect();
+    let open: Vec<u16> = "open".encode_utf16().chain([0]).collect();
+    let result = unsafe {
+        ShellExecuteW(
+            null_mut(),
+            open.as_ptr(),
+            path.as_ptr(),
+            null_mut(),
+            null_mut(),
+            1,
+        )
+    };
+    ensure!(result as usize > 32, "Не удалось открыть браузер");
+    Ok(())
+}
+
+// Only these two official destinations are available to the update prompt.
+#[tauri::command]
+pub async fn open_update(download: bool) -> std::result::Result<(), String> {
+    let url = if download {
+        "https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe"
+    } else {
+        "https://github.com/ransomewares/aoi/releases/latest"
+    };
+    if cfg!(feature = "qa") {
+        return Ok(());
+    }
+    tauri::async_runtime::spawn_blocking(move || open_browser(url).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 fn secure(operation: &str, value: Value) -> Result<Value> {
     let path = home().join("account.bin");
     match operation {
@@ -257,25 +290,9 @@ fn secure(operation: &str, value: Value) -> Result<Value> {
             } else {
                 "ru"
             };
-            let url: Vec<u16> = format!("{host}/oauth/start?challenge={challenge}&lang={lang}")
-                .encode_utf16()
-                .chain([0])
-                .collect();
-            let open: Vec<u16> = "open".encode_utf16().chain([0]).collect();
-            ensure!(
-                unsafe {
-                    ShellExecuteW(
-                        null_mut(),
-                        open.as_ptr(),
-                        url.as_ptr(),
-                        null_mut(),
-                        null_mut(),
-                        1,
-                    )
-                } as usize
-                    > 32,
-                "Не удалось открыть браузер"
-            );
+            open_browser(&format!(
+                "{host}/oauth/start?challenge={challenge}&lang={lang}&updates=1"
+            ))?;
             Ok(Value::Null)
         }
         _ => bail!("Неизвестный запрос"),
