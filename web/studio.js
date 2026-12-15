@@ -123,25 +123,27 @@ $('trackOnly').onchange=()=>{
   selectSound(current)
  }
 };
-let graph,stretch,attempt=0,workletLoading=false,lastShift=0,idleAudio=0;
+let graph,idleAudio=0,mixer;
+const channels=new Map();
 function parkAudio(){
  clearTimeout(idleAudio);
  idleAudio=setTimeout(()=>{
   if(graph&&player.paused&&graph.c.state==='running')graph.c.suspend().catch(()=>{})
  },1200)
 }
-player.addEventListener('pause',parkAudio);
-player.addEventListener('emptied',parkAudio);
-player.addEventListener('error',parkAudio);
-player.addEventListener('play',()=>{
+onMedia('pause',parkAudio);
+onMedia('emptied',parkAudio);
+onMedia('error',parkAudio);
+onMedia('play',()=>{
  clearTimeout(idleAudio);
  if(graph&&graph.c.state==='suspended')graph.c.resume().catch(()=>{})
 });
-function startAudio(){
- clearTimeout(idleAudio);
- if(!graph){
-  const c=new AudioContext({latencyHint:'playback'});
-  const src=c.createMediaElementSource(player),dryPitch=c.createGain(),wetPitch=c.createGain(),amp=c.createGain();
+function channelFor(deck){
+  if(channels.has(deck))return channels.get(deck);
+  const c=mixer?.c||new AudioContext({latencyHint:'playback'});
+  const level=c.createGain(),fade=c.createGain();
+  c.createMediaElementSource(deck).connect(level);
+  const src=level,dryPitch=c.createGain(),wetPitch=c.createGain(),amp=c.createGain();
   dryPitch.gain.value=1;wetPitch.gain.value=0;
   src.connect(dryPitch).connect(amp);wetPitch.connect(amp);
   let prev=amp;
@@ -152,17 +154,26 @@ function startAudio(){
   const split=c.createChannelSplitter(2),join=c.createChannelMerger(2);matrix.connect(split);
   const stereo=[0,1,2,3].map(i=>{const gain=c.createGain();split.connect(gain,i>>1);gain.connect(join,0,i%2);return gain});
   const pan=c.createStereoPanner(),sum=c.createGain();join.connect(pan).connect(sum);
+  if(!mixer){
   const limiter=c.createDynamicsCompressor();limiter.threshold.value=-2;limiter.knee.value=1;limiter.ratio.value=18;limiter.attack.value=.003;limiter.release.value=.13;
   const analyser=c.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.8;
-  sum.connect(limiter).connect(analyser).connect(c.destination);
-  graph={c,src,dryPitch,wetPitch,amp,filters,pan,stereo,sum,analyser,data:new Uint8Array(analyser.frequencyBinCount)};
-  audioSettings();drawSpectrum()
+  limiter.connect(analyser).connect(c.destination);
+  mixer={c,limiter,analyser,data:new Uint8Array(analyser.frequencyBinCount)}
+  }
+  sum.connect(fade).connect(mixer.limiter);
+  const instance={...mixer,src,dryPitch,wetPitch,amp,filters,pan,stereo,sum,level,fade,attempt:0,lastShift:0};
+  channels.set(deck,instance);return instance
+}
+function startAudio(){
+ clearTimeout(idleAudio);
+ if(!graph){
+  graph=channelFor(player);audioSettings();drawSpectrum()
  }
  if(graph.c.state==='suspended')graph.c.resume().catch(()=>{});
 }
 function target(param,value){param.setTargetAtTime(value,graph.c.currentTime,.017)}
 // Allocate the impulse response and feedback loop only when the listener uses them.
-function sendEffect(key,amount){
+function sendEffect(key,amount,graph){
  const {c,pan,sum}=graph;
  let branch=graph[key];
  if(!branch){
@@ -191,24 +202,26 @@ function sendEffect(key,amount){
   branch.wet.disconnect();graph[key]=null
  },130)
 }
-async function shift(pitch){
- const job=++attempt;
- if(!stretch&&pitch&&!workletLoading){
-  workletLoading=true;
+async function shift(pitch,graph){
+ const job=++graph.attempt;
+ if(!graph.stretch&&pitch&&!graph.workletLoading){
+  graph.workletLoading=true;
   try{
-   stretch=await Promise.race([SignalsmithStretch(graph.c,{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit'}),new Promise((_,no)=>setTimeout(()=>no(Error('timeout')),6000))]);
-   graph.src.connect(stretch);stretch.connect(graph.wetPitch);
-   await stretch.start();
-  }catch(e){fx.pitch=0;updateStudio();notify(tr('Не удалось запустить независимую смену тона. Скорость и другие эффекты работают.'),true)}
-  finally{workletLoading=false}
-  return shift(fx.on?fx.pitch:0)
+   graph.stretch=await Promise.race([SignalsmithStretch(graph.c,{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit'}),new Promise((_,no)=>setTimeout(()=>no(Error('timeout')),6000))]);
+   graph.src.connect(graph.stretch);graph.stretch.connect(graph.wetPitch);
+   await graph.stretch.start();
+  }catch(e){if(graph!==channels.get(player))return;fx.pitch=0;updateStudio();notify(tr('Не удалось запустить независимую смену тона. Скорость и другие эффекты работают.'),true)}
+  finally{graph.workletLoading=false}
+  if(graph===channels.get(player))return shift(fx.on?fx.pitch:0,graph);
+  if(graph.stretch)return shift(pitch,graph);
+  return
  }
- if(!stretch)return;
- if(lastShift!==pitch){
-  await stretch.schedule({active:true,semitones:pitch});
-  lastShift=pitch;
+ if(!graph.stretch)return;
+ if(graph.lastShift!==pitch){
+  await graph.stretch.schedule({active:true,semitones:pitch});
+  graph.lastShift=pitch;
  }
- if(job!==attempt)return;
+ if(job!==graph.attempt)return;
  target(graph.dryPitch.gain,pitch?0:1);target(graph.wetPitch.gain,pitch?1:0)
 }
 function syncRate(){
@@ -219,13 +232,15 @@ function syncRate(){
 function audioSettings(){
  syncRate();
  if(!graph)return;
- const f=fx.on?fx:baseSound,g=graph;
+ applyChannel(graph,fx.on?fx:baseSound)
+}
+function applyChannel(g,f){
  g.filters.forEach((v,i)=>target(v.gain,f.curve[i]));
  target(g.amp.gain,Math.pow(10,f.preamp/20));
- sendEffect('room',f.room);sendEffect('echo',f.echo);target(g.pan.pan,f.pan/100);
+ sendEffect('room',f.room,g);sendEffect('echo',f.echo,g);target(g.pan.pan,f.pan/100);
  const w=f.width/100;
  g.stereo.forEach((v,i)=>target(v.gain, (i===0||i===3?1+w:1-w)*.5));
- shift(f.pitch)
+ shift(f.pitch,g)
 }
 function drawSpectrum(){
  const c=$('spectrum'),pen=c.getContext('2d',{willReadFrequently:true});
@@ -238,7 +253,7 @@ function drawSpectrum(){
   if(active){last=0;ink=getComputedStyle(c).color;raf=requestAnimationFrame(frame)}
   else pen.clearRect(0,0,c.width,c.height)
  }
- player.addEventListener('play',refresh);player.addEventListener('pause',refresh);
+ onMedia('play',refresh);onMedia('pause',refresh);
  document.addEventListener('visibilitychange',refresh);
  window.addEventListener('aoi-display',refresh);
  const dialogs=new MutationObserver(refresh);

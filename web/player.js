@@ -71,14 +71,12 @@ function follow(t){
  const i=shown.indexOf(t);if(i<0)return;
  if(i*rh<scrollEl.scrollTop||(i+1)*rh>scrollEl.scrollTop+scrollEl.clientHeight)scrollEl.scrollTop=Math.max(0,i*rh-rh*2)
 }
-function randomized(list){
- const a=list.slice();
- for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
- return a
+function randomized(list,last=current){
+ return shuffleTracks(list,$('smart').checked,last,sessions)
 }
 function resetQueue(t){
  order=shown.filter(x=>x.hasAudio);const idx=order.indexOf(t);
- up=shuffle?randomized(order.filter(a=>a!==t)):order.slice(idx+1);manual=0
+ up=shuffle?randomized(order.filter(a=>a!==t),t):order.slice(idx+1);manual=0
 }
 function prepareQueue(t,why){
  if(why!=='resume')startAt=0;
@@ -117,11 +115,11 @@ function ended(){
  if(loopB!==null){player.currentTime=loopA;playNow();return}
  if(exportView()){pendingNext=true;return}
  if(sleepAt===-1){setSleep(0);return}
- if(repeat===2){player.currentTime=0;playNow();return}
+ if(repeat===2){player.currentTime=$('trim').checked?waveCache.get(current.key)?.start||0:0;playNow();return}
  if($('autonext').checked)move(1,true,true)
 }
 function paintModes(){
- $('shuffle').classList.toggle('enabled',shuffle);$('shuffle').title=shuffle?tr('Вернуть порядок списка'):tr('Перемешать очередь');
+ $('shuffle').classList.toggle('enabled',shuffle);$('shuffle').title=shuffle?tr('Вернуть порядок списка'):tr($('smart').checked?'Умное перемешивание':'Перемешать очередь');
  $('repeat').classList.toggle('enabled',repeat>0);$('repeat').classList.toggle('one',repeat===2);
  $('repeat').title=[tr('Повтор выключен'),tr('Повтор списка'),tr('Повтор трека')][repeat];
 }
@@ -132,9 +130,9 @@ on('shuffle',()=>{
  const index=new Map(order.map((t,i)=>[t,i])),pos=order.indexOf(current);
  const rank=t=>((index.get(t)??0)-pos+order.length)%Math.max(1,order.length);
  if(shuffle){
-  const rest=order.filter(t=>t!==current&&!pending.includes(t));up=pending.concat(randomized(rest))
+  const pinned=new Set(pending),rest=order.filter(t=>t!==current&&!pinned.has(t));up=pending.concat(randomized(rest,pending.at(-1)||current))
  }else up=pending.concat(tail.sort((a,b)=>rank(a)-rank(b)));
- paintModes();renderFollowing();persistLater();notify(shuffle?tr('Случайный порядок включён'):tr('Треки по порядку'))
+ paintModes();renderFollowing();persistLater();notify(shuffle?tr($('smart').checked?'Умное перемешивание':'Случайный порядок включён'):tr('Треки по порядку'))
 });
 function updateMedia(isPlaying){
  if(current&&isPlaying){
@@ -253,6 +251,7 @@ function addTo(b){
  $('shelves').close();if(scope===b)filter();notify(tr('Добавлено в «')+b.name+'»')
 }
 function showShelves(targets=[]){
+ $('shelfWrapped').hidden=targets.length>0;
  addTargets=targets;
  const add=targets.length>0;
  $('shelfTitle').textContent=add?tr('В плейлист · ')+targets.length:tr('Плейлисты');

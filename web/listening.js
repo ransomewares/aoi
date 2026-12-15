@@ -34,8 +34,8 @@
  }
  enabled.onchange=()=>{localStorage.aoiDiscord=enabled.checked?'on':'off';update()};
  window.__TAURI__.event.listen('discord-status',e=>{status=e.payload;render()});
- for(const name of ['playing','pause','seeked','ratechange','ended','emptied','error'])player.addEventListener(name,update);
- for(const name of ['aoi-track','aoi-language','aoi-sound'])window.addEventListener(name,update);
+ for(const name of ['playing','pause','seeked','ratechange','ended','emptied','error'])onMedia(name,update);
+ for(const name of ['aoi-track','aoi-handoff','aoi-language','aoi-sound'])window.addEventListener(name,update);
  window.addEventListener('pagehide',()=>{clearTimeout(timer);if(lastSent)send(null)});
  // A reloaded webview may still have the native worker from the previous page.
  send(null);update()
@@ -123,8 +123,8 @@
  window.addEventListener('aoi-track',refresh);
  window.addEventListener('aoi-display',()=>{if(document.body.classList.contains('compact'))panel.close();else refresh()});
  window.addEventListener('resize',timeline);document.addEventListener('visibilitychange',refresh);
- for(const name of ['play','pause','loadedmetadata'])player.addEventListener(name,refresh);
- player.addEventListener('timeupdate',()=>{if(!frame)timeline()});
+ for(const name of ['play','pause','loadedmetadata'])onMedia(name,refresh);
+ onMedia('timeupdate',()=>{if(!frame)timeline()});
  document.addEventListener('keydown',e=>{
   if(e.defaultPrevented||!current||document.querySelector('dialog[open]:not(#immersion)'))return;
   if(e.key==='F11'){

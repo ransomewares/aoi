@@ -39,6 +39,9 @@ Click the icon next to **aoi**. Choose **Wide** to blend the artwork into the pl
 
 ## While the music plays
 
+- **Fine-tune playback** in **Settings → Sound**. Choose smart shuffle, volume normalization, silence trimming and up to 12 seconds of crossfade.
+- **Find aoi Wrapped** in Playlists. View listening time for the last week, 30 days, this year or all time. Save a PNG of your top songs or artists. Stats stay on your device.
+
 - **Go full screen.** Press <kbd>F11</kbd> for immersive mode. Move the pointer to bring the controls back and press <kbd>Esc</kbd> to leave.
 - **Share a track.** Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd> for a snapshot of the current song, or right-click any track. Copy a card or save it as a PNG in four aspect ratios.
 - **Remember a sound.** Enable **Save sound for this track** in Effects. The next song keeps your usual settings.

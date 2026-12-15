@@ -70,7 +70,7 @@ const libraryWave=$('libraryWave'),waveCache=new Map();
 libraryWave.checked=read('libraryWave',true);
 function waveVisible(){return !document.body.classList.contains('compact')&&(focusMode||libraryWave.checked||$('immersion').open)}
 function trackInStage(){
- peaks=waveCache.get(current.key)||null;clearTimeout(waveTimer);waveRequest?.abort();waveKey=-1;paintWave();renderFollowing()
+ peaks=waveCache.get(current.key)?.peaks||null;clearTimeout(waveTimer);waveRequest?.abort();waveKey=-1;paintWave();renderFollowing()
 }
 function renderFollowing(){
  if(!inStage()||$('lineup').open)return;
@@ -113,26 +113,7 @@ function setStage(open){
  if(!software&&!focusMode)motion($('left'),[{opacity:.4,transform:'translateX(-12px)'},{opacity:1,transform:'none'}],255)
 }
 on('toStage',()=>setStage(true));on('toLibrary',()=>setStage(false));on('allQueue',()=>$('queue').click());
-function requestWave(){
- clearTimeout(waveTimer);
- if(document.hidden||!waveVisible()||!current||!ready||!player.duration||peaks||waveKey===token||player.duration>900)return;
- const n=token,v=version,t=current;
- // Keep the ordinary seek bar while skipping or exporting. Only analyse a settled track.
- waveTimer=setTimeout(async()=>{
-  if(document.hidden||!waveVisible()||n!==token||v!==version||waveKey===n||peaks)return;
-  if(saving||scrollEl.classList.contains('flinging')){requestWave();return}
-  waveKey=n;waveRequest=new AbortController();
-  try{
-   const r=await fetch('http://beats.localhost/wave/'+v+'/'+t.id,{signal:waveRequest.signal});
-   if(!r.ok||n!==token)return;
-   const values=await r.json();
-   if(n!==token||values.length!==850)return;
-   peaks=Float32Array.from(values,x=>x/255);
-   if(waveCache.size>=24)waveCache.delete(waveCache.keys().next().value);
-   waveCache.set(t.key,peaks);paintWave()
-  }catch{/* Unsupported formats keep the standard seek bar. */}
- },inStage()?350:1100)
-}
+function requestWave(){transitions.requestAnalysis()}
 let waveShape=null;
 function paintWave(){
  const c=$('waveform'),show=!!peaks&&waveVisible();
@@ -168,7 +149,7 @@ libraryWave.onchange=()=>{write('libraryWave',libraryWave.checked);refreshWave()
 window.addEventListener('aoi-display',refreshWave);
 new ResizeObserver(paintWave).observe($('waveform'));
 new ResizeObserver(()=>{if(inStage())renderFollowing()}).observe($('coming'));
-player.addEventListener('timeupdate',paintWave);player.addEventListener('loadedmetadata',requestWave);
+onMedia('timeupdate',paintWave);onMedia('loadedmetadata',requestWave);
 $('seek').addEventListener('input',paintWave);
 $('themes').addEventListener('close',paintWave);
 $('watch').checked=read('watch',true);

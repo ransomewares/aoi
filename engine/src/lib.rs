@@ -8,6 +8,7 @@ use std::{
     path::{Path, PathBuf},
     sync::OnceLock,
 };
+pub mod analysis;
 mod lazer;
 pub mod media;
 mod realm;

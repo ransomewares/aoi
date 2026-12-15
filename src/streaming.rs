@@ -49,7 +49,8 @@ pub fn respond(lib: &Library, req: &Request<Vec<u8>>) -> Result<Response<Vec<u8>
     ensure!(req.method() == "GET" || head, "GET");
     if let Some(key) = path.strip_prefix("/audio/") {
         let (version, id) = key.split_once('/').context("track")?;
-        let audio = lib.audio(version.parse()?, id.parse()?)?;
+        let (id, deck) = id.split_once('/').unwrap_or((id, "0"));
+        let audio = lib.audio(version.parse()?, id.parse()?, deck.parse()?)?;
         let mut file = std::fs::File::open(audio.path)?;
         let len = file.metadata()?.len();
         let res = res

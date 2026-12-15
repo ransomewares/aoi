@@ -55,7 +55,7 @@ pub fn jpeg(path: &Path, width: u32, height: u32, fill: bool, quality: u8) -> Re
         .encode_image(&img.into_rgb8())?;
     Ok(result)
 }
-fn probe(audio: &Path) -> Result<Box<dyn FormatReader>> {
+pub(crate) fn probe(audio: &Path) -> Result<Box<dyn FormatReader>> {
     let stream = MediaSourceStream::new(Box::new(fs::File::open(audio)?), Default::default());
     let opts = FormatOptions {
         enable_gapless: true,
@@ -74,70 +74,8 @@ pub fn duration(audio: &Path) -> Result<f64> {
         .calc_time(p.n_frames.context("Нет данных")?);
     Ok(t.seconds as f64 + t.frac)
 }
-/// Decode a single packet at a time. Keep just one energy value per 2048 frames.
 pub fn waveform(audio: &Path, cancelled: impl Fn() -> bool) -> Result<Vec<u8>> {
-    let mut stream = probe(audio)?;
-    let track = stream.default_track().context("Нет аудиодорожки")?;
-    let id = track.id;
-    let mut decoder =
-        symphonia::default::get_codecs().make(&track.codec_params, &Default::default())?;
-    let mut blocks = Vec::<f32>::new();
-    let mut buffer: Option<SampleBuffer<f32>> = None;
-    let (mut sum, mut count) = (0.0f32, 0usize);
-    loop {
-        ensure!(!cancelled() && blocks.len() < 96_000, "Отменено");
-        let packet = match stream.next_packet() {
-            Ok(p) => p,
-            Err(symphonia::core::errors::Error::IoError(e))
-                if e.kind() == std::io::ErrorKind::UnexpectedEof =>
-            {
-                break
-            }
-            Err(e) => return Err(e.into()),
-        };
-        if packet.track_id() != id {
-            continue;
-        }
-        let decoded = match decoder.decode(&packet) {
-            Ok(v) => v,
-            Err(symphonia::core::errors::Error::DecodeError(_)) => continue,
-            Err(e) => return Err(e.into()),
-        };
-        let n = decoded.spec().channels.count();
-        ensure!((1..=8).contains(&n), "Нет каналов");
-        if buffer
-            .as_ref()
-            .is_none_or(|b| b.capacity() < decoded.capacity() * n)
-        {
-            buffer = Some(SampleBuffer::<f32>::new(
-                decoded.capacity() as u64,
-                *decoded.spec(),
-            ));
-        }
-        let pcm = buffer.as_mut().unwrap();
-        pcm.copy_interleaved_ref(decoded);
-        for sample in pcm.samples().iter().step_by(4 * n) {
-            sum += sample * sample;
-            count += 1;
-            if count == 512 {
-                blocks.push(sum);
-                count = 0;
-                sum = 0.;
-            }
-        }
-    }
-    if count > 0 {
-        blocks.push(sum);
-    }
-    ensure!(!blocks.is_empty(), "Нет звука");
-    let mut bins = [0.0f32; 850];
-    for (i, b) in bins.iter_mut().enumerate() {
-        let start = i * blocks.len() / 850;
-        let end = ((i + 1) * blocks.len()).div_ceil(850);
-        *b = blocks[start..end].iter().sum::<f32>() / (end - start) as f32;
-    }
-    let max = bins.iter().copied().fold(0.00001, f32::max);
-    Ok(bins.map(|x| (255. * (x / max).powf(0.6)) as u8).to_vec())
+    Ok(crate::analysis::analyze(audio, false, cancelled)?.bins)
 }
 type Ptr = *mut std::ffi::c_void;
 struct Lame {

@@ -4,8 +4,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' http://beats.localhost https://a.ppy.sh https://osu.ppy.sh/images/layout/ blob: data:; media-src 'self' http://beats.localhost; connect-src 'self' https://api.github.com/repos/ransomewares/aoi/releases/latest https://*.workers.dev http://beats.localhost http://ipc.localhost ipc: blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>aoi</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css"><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="panorama.css"><link rel="stylesheet" href="updates.css"><link rel="stylesheet" href="listening.css">
-<script defer src="stretch.js"></script><script defer src="locale.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="marks.js"></script><script defer src="player.js"></script><script defer src="window.js"></script><script defer src="sync.js"></script><script defer src="cloud.js"></script><script defer src="connect.js"></script><script defer src="design.js"></script><script defer src="updates.js"></script><script defer src="listening.js"></script><script defer src="cards.js"></script></head>
+<link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css"><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="panorama.css"><link rel="stylesheet" href="updates.css"><link rel="stylesheet" href="listening.css"><link rel="stylesheet" href="playback.css">
+<script defer src="stretch.js"></script><script defer src="locale.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="marks.js"></script><script defer src="sequence.js"></script><script defer src="player.js"></script><script defer src="window.js"></script><script defer src="sync.js"></script><script defer src="cloud.js"></script><script defer src="connect.js"></script><script defer src="transitions.js"></script><script defer src="design.js"></script><script defer src="updates.js"></script><script defer src="listening.js"></script><script defer src="cards.js"></script><script defer src="journal.js"></script><script defer src="wrapped.js"></script></head>
 <body class="boot">
 <header data-tauri-drag-region>
  <div class="brand" data-tauri-drag-region><button class="brandMark" title="Оформление"></button>aoi</div>
@@ -129,7 +129,7 @@
 <canvas id="sample" width="32" height="24" hidden></canvas></dialog>
 <dialog id="timer"><div class="row bar"><h2 class="grow el">Таймер сна</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div class="choices row" id="delays"><button data-delay="15">15 мин</button><button data-delay="30">30 мин</button><button data-delay="60">1 час</button><button data-delay="end">До конца трека</button></div><div class="row"><p class="grow" id="remaining"></p><button class="plain" id="noTimer">Отключить</button></div></dialog>
 <dialog id="lineup"><div class="row bar"><h2 class="grow el">Очередь</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div id="queueNow"></div><div class="row subhead"><h3 class="grow" id="upcoming">Дальше</h3><button class="plain" id="clearQueue">Очистить</button></div><div id="queueRows" class="flow" tabindex="0"><div id="queueList" role="list"></div></div></dialog>
-<dialog id="shelves"><div class="row bar"><h2 class="grow el"><span id="shelfTitle">Плейлисты</span></h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div id="shelfRows" class="flow"></div><form id="createList" class="row field"><input required type="text" maxlength="70" id="listName" placeholder="Название плейлиста" autocomplete="off"><button type="submit" class="mini" data-icon="plus">Создать</button></form></dialog>
+<dialog id="shelves"><div class="row bar"><h2 class="grow el"><span id="shelfTitle">Плейлисты</span></h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><button id="shelfWrapped" class="row recapLink" data-icon="wave"><strong>aoi Wrapped</strong><span class="grow el">Моя статистика</span><span data-icon="right"></span></button><div id="shelfRows" class="flow"></div><form id="createList" class="row field"><input required type="text" maxlength="70" id="listName" placeholder="Название плейлиста" autocomplete="off"><button type="submit" class="mini" data-icon="plus">Создать</button></form></dialog>
 <dialog id="changeList"><div class="row bar"><h2 class="grow el">Изменить плейлист</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><form class="row field" id="editList"><input type="text" required id="newName" maxlength="70"><button class="mini" type="submit">Сохранить</button></form><button id="deleteList" class="plain">Удалить плейлист</button><p>Файлы и карты останутся в osu!</p></dialog>
 <dialog id="effects"><div class="row bar"><h2 class="grow el">Звук</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div class="choices row" id="fxTabs"><button id="fxTab">Эффекты</button><button id="eqTab">Эквалайзер</button></div>
 <section id="rack">
@@ -171,13 +171,23 @@
 <dialog id="prefs">
  <div class="row bar"><h2 class="grow">Настройки</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
  <button id="cloudOpen" class="row"><span class="avatar guest" data-icon="user"></span><span class="grow el"><strong id="cloudLabel">Войти через osu!</strong><small id="cloudSub">Избранное, плейлисты и оформление</small></span><span data-icon="right"></span></button>
- <div class="row choices" id="prefTabs"><button data-page="general">Основные</button><button data-page="folders">Файлы</button><button data-page="keys">Клавиши</button><button data-page="discordPage">Discord</button></div>
+ <div class="row choices" id="prefTabs"><button data-page="general">Основные</button><button data-page="soundPage">Звук</button><button data-page="folders">Файлы</button><button data-page="keys">Клавиши</button><button data-page="discordPage">Discord</button></div>
  <section id="general"><div class="setting"><span>Язык</span><div class="languagePick"><button lang="ru" data-language="ru">Русский</button><button lang="en" data-language="en">English</button></div></div>
  <label class="setting">Запоминать трек и позицию<input type="checkbox" id="remember"></label>
 <label class="setting">Автоматически играть следующий трек<input type="checkbox" id="autonext"></label>
 <label class="setting">При сворачивании скрывать окно в трей<input type="checkbox" id="tray"></label>
 <label class="setting">Плавные анимации<input type="checkbox" id="animateUI"></label>
 <label class="setting"><span>Аппаратное ускорение<small>После перезапуска · плавнее анимации, выше расход памяти</small></span><input type="checkbox" id="hardware" disabled></label></section>
+ <section id="soundPage" hidden>
+  <label class="setting"><span>Умное перемешивание<small>Реже повторять исполнителей и недавние треки</small></span><input type="checkbox" id="smart"></label>
+  <label class="setting"><span>Выравнивание громкости<small>Сглаживать перепады между записями</small></span><input type="checkbox" id="normalize"></label>
+  <label class="setting"><span>Пропуск тишины<small>Только в начале и конце трека</small></span><input type="checkbox" id="trim"></label>
+  <div class="fadeControl">
+   <label class="row" for="crossfade"><span class="grow">Кроссфейд</span><output id="fadeLabel" for="crossfade"></output></label>
+   <input type="range" min="0" max="12" step="1" value="0" id="crossfade">
+  </div>
+  <button id="soundWrapped" class="row recapLink" data-icon="wave"><strong>aoi Wrapped</strong><span class="grow el">Моя статистика</span><span data-icon="right"></span></button>
+ </section>
  <section id="discordPage" hidden>
   <label class="setting">Discord Rich Presence<input type="checkbox" id="discordOn"></label>
   <p>Показывать в Discord название трека, исполнителя, эффект, время и ссылку на карту. При паузе статус исчезает.</p>
@@ -195,7 +205,21 @@
  <div class="path row"><span class="grow" id="source"></span><button class="plain" id="changeSource">Изменить</button></div>
  <div class="row"><p id="sourceInfo" class="grow"></p><button id="auto" class="plain">Выбрать другую</button></div>
  </section>
- <div class="footnote row"><span id="appVersion">aoi 3.4.0</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
+ <div class="footnote row"><span id="appVersion">aoi 3.5.0</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
+</dialog>
+<dialog id="wrapped" aria-labelledby="wrappedHeading">
+ <div class="row bar"><h2 class="grow" id="wrappedHeading">aoi Wrapped</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
+ <div id="periods" class="row choices" role="group" aria-label="Период">
+  <button data-period="7">7 дней</button><button data-period="30">30 дней</button><button data-period="year">Этот год</button><button data-period="all">Всё время</button>
+ </div>
+ <div id="wrappedEmpty" role="status"></div>
+ <div id="wrappedData" hidden>
+  <canvas id="poster" width="1" height="1" role="img"></canvas>
+  <div class="row choices" id="ranking" role="group" aria-label="Рейтинг">
+   <button data-rank="tracks">Треки</button><button data-rank="artists">Исполнители</button>
+  </div>
+  <div class="row recapFoot"><small class="grow" id="wrappedMessage" role="status"></small><button class="plain" id="copyWrapped">Копировать</button><button class="mini" id="saveWrapped" data-icon="download">Скачать PNG</button></div>
+ </div>
 </dialog>
 <dialog id="updatePrompt" aria-labelledby="updateTitle">
  <div class="row bar"><h2 class="grow" id="updateTitle">Доступно обновление</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>

@@ -132,7 +132,9 @@
   finally{syncing=false;$('syncNow').classList.remove('spinning');$('syncNow').disabled=$('logout').disabled=$('erase').disabled=false}
  }
  function switchUser(id){
+  window.dispatchEvent(new Event('aoi-account-out'));
   if(id)localStorage.aoiActive=id;else delete localStorage.aoiActive;
+  window.dispatchEvent(new Event('aoi-account-in'));
   fav=new Set(read('favs',[]));books=read('books',[]);sessions=read('recent',[]);covers=read('art',{});
   scope=null;onlyFav=false;artIndex.clear();$('faves').classList.remove('on');$('all').classList.add('on');
   hydrate();paint();themeApply();paintHeart();libraryTitle();if(!loading&&rows.length)filter();
@@ -180,6 +182,7 @@
    if(erase)await api('DELETE');else await call(user.server,'/v1/logout','POST',null,user.token)
   }catch(e){if(erase){out(e.message);return}}
   await invoke('forget');
+  if(erase)await window.eraseStats?.();
   if(erase)for(const k of perUser)localStorage.removeItem(storageKey(k));
   user=null;dirty=problem=false;lastSync=null;switchUser('');$('loginStart').textContent=tr('Войти через osu!');out(erase?tr('Облачный профиль удалён.'):tr('Ты вышел из профиля. Открыта локальная медиатека.'));
  }

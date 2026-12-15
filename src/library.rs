@@ -103,7 +103,7 @@ pub struct Library {
     pub busy: AtomicBool,
     pub cancel: AtomicBool,
     pub exit: AtomicBool,
-    stream: Mutex<Option<crate::streaming::Audio>>,
+    stream: Mutex<[Option<crate::streaming::Audio>; 2]>,
 }
 fn game_paths() -> Vec<PathBuf> {
     use windows_sys::Win32::{
@@ -168,7 +168,7 @@ impl Library {
             busy: false.into(),
             cancel: false.into(),
             exit: false.into(),
-            stream: Mutex::new(None),
+            stream: Mutex::new([None, None]),
         }
     }
     fn index(&self) -> Option<Arc<Index>> {
@@ -442,8 +442,9 @@ impl Library {
         )
     }
     // The playing track remains seekable when a background rescan updates the index.
-    pub fn audio(&self, version: u32, id: usize) -> Result<crate::streaming::Audio> {
-        let mut last = self.stream.lock().unwrap();
+    pub fn audio(&self, version: u32, id: usize, deck: usize) -> Result<crate::streaming::Audio> {
+        let mut streams = self.stream.lock().unwrap();
+        let last = streams.get_mut(deck).context("Аудиоканал")?;
         if let Some(active) = last.as_ref().filter(|a| a.version == version && a.id == id) {
             return Ok(active.clone());
         }
@@ -468,8 +469,9 @@ impl Library {
         self.stream
             .lock()
             .unwrap()
-            .as_ref()
-            .is_some_and(|s| s.version == version && s.id == id)
+            .iter()
+            .flatten()
+            .any(|s| s.version == version && s.id == id)
     }
     pub fn resource(&self, path: &str) -> Result<(&'static str, Vec<u8>)> {
         let idx = self.index().context("Нет медиатеки")?;
@@ -489,9 +491,11 @@ impl Library {
                 "application/json",
                 serde_json::to_vec(&media::duration(&t.audio)?)?,
             )),
-            "wave" if t.has_audio && self.is_current(idx.version, id) => {
-                let bins = media::waveform(&t.audio, || !self.is_current(idx.version, id))?;
-                Ok(("application/json", serde_json::to_vec(&bins)?))
+            "wave" | "intro" if t.has_audio && self.is_current(idx.version, id) => {
+                let a = aoi_engine::analysis::analyze(&t.audio, kind == "intro", || {
+                    !self.is_current(idx.version, id)
+                })?;
+                Ok(("application/json", serde_json::to_vec(&a)?))
             }
             "art" => Ok(("application/json", serde_json::to_vec(t.art())?)),
             "image" | "thumb" => {

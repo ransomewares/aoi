@@ -1,4 +1,13 @@
 'use strict';
+async function exportCanvas(canvas,title,copy){
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+ if(!blob)throw Error('PNG');
+ if(copy)return navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
+ const url=await new Promise((resolve,reject)=>{
+  const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)
+ });
+ return window.__TAURI__.core.invoke('save_card',{data:url.split(',')[1],title})
+}
 const openCard=(()=>{
  const sizes={square:[1080,1080],story:[1080,1920],wide:[1920,1080],banner:[1920,640]};
  const modal=$('cardDialog'),canvas=$('socialCanvas'),ctx=canvas.getContext('2d',{alpha:false});
@@ -93,15 +102,7 @@ const openCard=(()=>{
   const rev=revision,title=snapshot.title;
   disable(true);message('');
   try{
-   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-   if(!blob)throw Error('PNG');
-   if(copy)await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
-   else{
-    const url=await new Promise((resolve,reject)=>{
-     const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)
-    });
-    await window.__TAURI__.core.invoke('save_card',{data:url.split(',')[1],title})
-   }
+   await exportCanvas(canvas,title,copy);
    if(rev===revision)message(copy?'Карточка скопирована':'Карточка сохранена в папке Cards')
   }catch{
    if(rev===revision)message(copy?'Не удалось скопировать. Попробуй скачать PNG.':'Не удалось сохранить карточку')
