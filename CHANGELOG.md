@@ -12,12 +12,30 @@
 
 <!-- Следующую правку опиши здесь. Для релиза перенеси готовые пункты в раздел с номером версии. -->
 
+## 3.2.2 · Кнопка обновления
+
+*15 декабря 2026*
+
+Если у тебя 3.2.1 или более ранняя версия, [скачай новый aoi.exe](https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe) и замени им старый файл после закрытия плеера. О следующем выпуске aoi сообщит сам.
+
 ### Добавлено
 
 - Когда выходит новая версия, рядом с папкой osu! появляется кнопка **Обновить**. Свечение подстраивается под тему, а в узком окне остаётся только значок.
 - В окне обновления видны оба номера версий. Можно открыть список изменений или скачать новый файл через браузер. Музыка продолжает играть.
 - Внизу **Настроек** можно вручную проверить обновления. В фоне aoi проверяет GitHub раз в шесть часов. Ошибки сети не прерывают прослушивание.
 - Пользователи версий до 3.2.2 увидят ссылку на обновление при следующем входе через osu! и на страницах предыдущих выпусков.
+
+<details>
+<summary><b>English · Update notifications</b></summary>
+
+If you're using 3.2.1 or earlier, [download the latest aoi.exe](https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe), close the player and replace the old file. Future updates will appear in the player.
+
+- A softly glowing **Update** button appears in your theme color when a new Windows build is available. It becomes a small download icon in narrow windows.
+- Compare versions, read the release notes or download the new file without interrupting playback.
+- Check manually in **Settings** or let aoi check GitHub every six hours. Offline playback still works.
+- Older builds get a link when signing in with osu! and on previous GitHub release pages.
+
+</details>
 
 ## 3.2.1 · Плавные переходы
 
