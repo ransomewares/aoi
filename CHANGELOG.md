@@ -12,6 +12,14 @@
 
 <!-- Следующую правку опиши здесь. Для релиза перенеси готовые пункты в раздел с номером версии. -->
 
+## 4.0.0 · Свой ритм
+
+*15 декабря 2026*
+
+Загрузи любимый фон в **Оформление → Заставка**, включи трек и нажми **F11**. Кнопка с пластинкой в правом верхнем углу перенесёт обложку на виниловую сцену.
+
+![Заставка aoi 4.0](https://raw.githubusercontent.com/ransomewares/aoi/v4.0.0/docs/images/intro-ru.png)
+
 ### Добавлено
 
 - **Заставка aoi** рисует логотип и волны в цвет темы. В **Оформление → Заставка** можно закрепить фон текущей карты, выбрать свою картинку с компьютера или оставить только индикатор загрузки. Картинка хранится локально.
@@ -27,6 +35,17 @@
 - В очереди и личных плейлистах песни можно перетаскивать. Очередь можно сохранить в плейлист и восстановить после случайной очистки.
 - У личных плейлистов появились обложки из карт и кнопка воспроизведения. Коллекции osu! остались на своей вкладке, а история и Wrapped — в плейлистах.
 - Нажми на название песни, чтобы найти её в медиатеке, или на исполнителя, чтобы увидеть его треки. Из меню песни можно открыть страницу карты на osu!.
+
+<details>
+<summary><b>English · Your own rhythm</b></summary>
+
+- Pick a beatmap background or a local image in **Appearance → Intro**. Preview it, keep the theme animation or switch to progress only. The library becomes interactive as soon as the scan finishes.
+- Press **F11** and click the record to switch between the full-screen artwork and a vinyl sleeve with a spinning label. Light from the current cover now reaches the top of the player. Cover transitions follow the audio crossfade for up to three seconds.
+- Drag artwork to adjust the crop. Each background remembers its position locally. **Reset crop** restores the original framing.
+- Search recognizes osu! links and can recover from a wrong keyboard layout. Select a result with the arrow keys and press **Shift + Enter** to play it next. Click the title to locate the current song or the artist to find more tracks.
+- Drag songs in the queue and personal playlists. Undo an accidental clear or save the queue as a playlist. Find playlist covers, playback shortcuts, History and Wrapped under **Playlists**. osu! collections have their own tab.
+
+</details>
 
 ## 3.5.0 · Между треками
 
