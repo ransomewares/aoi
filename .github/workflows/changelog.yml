@@ -1,0 +1,55 @@
+name: Changelog
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: node --test scripts/changelog.test.mjs
+      - name: Check entries for each commit
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/changelog.mjs check "$BASE" "$HEAD_SHA"
+
+  release-notes:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Prepare the notes for this tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: node scripts/changelog.mjs notes "$TAG" > "$RUNNER_TEMP/notes.md"
+      - name: Publish changes and keep any extra notes from the author
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release view "$TAG" --json body --jq '.body // ""' > "$RUNNER_TEMP/existing.md"
+          if grep -Fq "## ${TAG#v} · " "$RUNNER_TEMP/existing.md"; then
+            echo "Notes already published for $TAG"
+            exit 0
+          fi
+          printf '\n' >> "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/existing.md" >> "$RUNNER_TEMP/notes.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

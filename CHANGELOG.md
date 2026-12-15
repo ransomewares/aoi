@@ -1,0 +1,96 @@
+<p align="center">
+  <img src="docs/images/history.png" width="100%" alt="aoi · Журнал изменений">
+</p>
+
+<p align="center">
+  <a href="README.md">Главная</a> &nbsp;·&nbsp;
+  <a href="https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe">Скачать для Windows</a> &nbsp;·&nbsp;
+  <a href="https://github.com/ransomewares/aoi/releases">Релизы на GitHub</a>
+</p>
+
+## В работе
+
+<!-- Следующую правку опиши здесь. Для релиза перенеси готовые пункты в раздел с номером версии. -->
+
+## 3.2.0 · Панорама и звук
+
+*15 декабря 2026*
+
+Фон карты теперь занимает всю верхнюю часть плеера и плавно переходит в область управления. Попробуй **Оформление → Панорама**, затем открой вкладку **Плеер**.
+
+### Добавлено
+
+- Перемотка по звуковой волне прямо в медиатеке. В меню оформления можно вернуть обычную полоску.
+- Кривая над десятью полосами эквалайзера. Она повторяет положение ползунков и меняется при выборе пресета.
+- У каждого из восьми звуковых пресетов появился свой значок. При наведении на регулятор громкости виден точный процент.
+
+### Изменено
+
+- Медиатека, большой плеер и мини-плеер получили панорамные обложки. В списке треков дополнительные действия появляются при наведении или фокусе с клавиатуры.
+- Спектр переехал к надписи «Сейчас играет». На паузе вместо него виден статичный значок.
+- Плеер запоминает до 24 волн за сеанс. При быстром переключении анализ ждёт, пока ты остановишься на песне.
+
+### Исправлено
+
+- Длинные названия в высоком окне переносятся на вторую строку. В мини-плеере целиком видны переключатели оформления, а на широком экране помещается подпись эквалайзера.
+
+### Проект
+
+- Первый публичный выпуск aoi на GitHub. Добавлены русская и английская страницы, иллюстрации для демобиблиотеки, проверка журнала и публикация заметок к релизам.
+
+<details>
+<summary><b>English · Panoramic covers and sound</b></summary>
+
+- **Added** waveform seeking in the library, a live curve for the ten-band EQ, eight preset icons and a volume percentage on hover.
+- **Changed** the library, player and mini player to blend wide beatmap covers into the controls. The audio spectrum now sits alongside the playback status. The player remembers up to 24 waveforms per session and waits for rapid skips to stop before starting analysis.
+- **Fixed** long titles and cramped controls across several window sizes.
+- **Project** The first public GitHub release includes bilingual documentation, original demo artwork and automated checks for release notes.
+
+</details>
+
+## 3.1.1 · Музыка не прерывается
+
+*14 декабря 2026*
+
+- **Скачивание.** Можно слушать одну песню и одновременно сохранять другую. Правый клик по треку → «Скачать». При переходе к следующей песне выбранный для экспорта трек остаётся прежним.
+- **Стабильность.** После ошибки или конфликта с проверкой библиотеки кнопки скачивания снова доступны. Добавлена попытка восстановления интерфейса после остановки процесса отрисовки.
+- **Медиатека.** При прокрутке плеер переиспользует строки списка. В очереди можно сразу перейти к последней песне без «Показать ещё».
+- **Баннеры.** Редактор показывает уменьшенное превью и сохраняет итоговое изображение в выбранном разрешении.
+
+<details>
+<summary><b>English · Uninterrupted playback</b></summary>
+
+Export a different song without interrupting playback. Failed exports release the controls. The queue supports scrolling straight to the end, and the banner editor uses a smaller preview. The player can attempt to restore the interface after a renderer exit.
+
+</details>
+
+## 3.1.0 · Темы и управление
+
+*14 декабря 2026*
+
+- **Внешний вид.** У тем появились собственные значки, в том числе у Мику, Тето и Пиппи в новогодней шапочке. Добавлены виниловая обложка, аватар osu! и плавные переходы.
+- **Интерфейс.** Можно переключаться между русским и английским. Экран текстов песен убран.
+- **Воспроизведение.** Плеер читает аудио частями и пропускает промежуточные загрузки при быстрой смене треков.
+
+<details>
+<summary><b>English · Themes and controls</b></summary>
+
+Theme icons, vinyl covers, osu! avatars, transitions and a choice of English or Russian. Audio streams in chunks and intermediate loads are skipped when you switch tracks rapidly. The lyrics screen has been removed.
+
+</details>
+
+## 3.0.0 · Знакомство с aoi
+
+*14 декабря 2026*
+
+- **Библиотека.** Плеер на Tauri и Rust открывает папки osu!lazer и osu!stable, находит музыку, коллекции и фоны карт.
+- **Прослушивание.** Появились очередь, плейлисты, избранное, эффекты, эквалайзер и мини-плеер.
+- **Экспорт.** Можно сохранить трек в MP3 с обложкой, скачать фон или вырезать баннер.
+- **Профиль.** Подключён сервер синхронизации, настроен и исправлен вход через osu!.
+
+<details>
+<summary><b>English · Introducing aoi</b></summary>
+
+A Windows player for osu!lazer and osu!stable with local playback, collections, playlists, a mini player, effects, EQ, MP3 and artwork export, and optional sign-in for profile sync.
+
+</details>

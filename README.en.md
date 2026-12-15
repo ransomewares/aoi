@@ -1,0 +1,70 @@
+<p align="center">
+  <img src="docs/images/cover-en.png" width="100%" alt="aoi · Music from your osu! beatmaps">
+</p>
+
+<p align="center">
+  <a href="https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe"><img src="docs/images/get-en.png" height="46" alt="Download aoi for Windows x64"></a>
+  &nbsp;
+  <a href="https://github.com/ransomewares/aoi/releases/latest"><img src="docs/images/updates-en.png" height="46" alt="Latest release notes"></a>
+</p>
+
+<p align="center">
+  <b>English</b> &nbsp;·&nbsp; <a href="README.md">Русский</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a> &nbsp;·&nbsp; <a href="https://github.com/ransomewares/aoi/releases">All releases</a>
+</p>
+
+**aoi** turns the beatmaps you already have in **osu!lazer** or **osu!stable** into a music library. Pick your osu! folder, open a collection and hit Space. Playback works offline, without an account or a second copy of your songs.
+
+![The aoi library with a panoramic cover, beatmap search and waveform seeking](docs/images/library-en.png)
+
+## First listen
+
+1. Download [**aoi.exe** for Windows x64](https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe) and run it. The player runs without an installer and uses Microsoft Edge WebView2.
+2. Choose a detected library or browse to your own. For **lazer**, select the storage folder with `client.realm` and `files`. For **stable**, select the game folder or `Songs`.
+3. Press <kbd>Ctrl</kbd> + <kbd>K</kbd> to search by title, artist, mapper or beatmap ID. Your osu! collections appear under **Collections**.
+
+> Just installed new maps? aoi watches your library for changes. Press <kbd>F5</kbd> for an immediate refresh.
+
+## From beatmap art to vinyl
+
+Click the icon next to **aoi**. Choose **Wide** to blend the artwork into the player, **Fit** to keep the whole picture, or **Square** for a centered crop. **Vinyl** puts the artwork on both the jacket and the record label.
+
+![The player in Iris with vinyl artwork, the upcoming queue and a waveform](docs/images/player-en.png)
+
+| Make it yours | Shape the sound |
+| :--- | :--- |
+| [![Themes and cover styles](docs/images/themes-en.png)](docs/images/themes-en.png) | [![Ten-band equalizer](docs/images/equalizer-en.png)](docs/images/equalizer-en.png) |
+| Pick from nine themes including Miku, Teto and New Year. Match the accent to the cover or turn off animations. | Try Nightcore, Daybreak, Speed Up or five other presets. Adjust pitch and tempo independently, add echo and save your own EQ curve. |
+
+## While the music plays
+
+- **Save another track.** Right-click a song and choose **Download**. Playback continues. Embed a square cover or the full background in your MP3. Playback effects stay out of the exported file.
+- **Make a banner.** Save the original background or crop a section in the editor and export it as a JPEG up to 4096 × 4096 pixels.
+- **Loop your favorite part.** Set the start and end with <kbd>[</kbd> and <kbd>]</kbd>. Press <kbd>Esc</kbd> to clear the loop. <kbd>Ctrl</kbd> + <kbd>M</kbd> opens the always-on-top mini player.
+
+<details>
+<summary><b>What does signing in with osu! sync?</b></summary>
+
+Signing in is optional. Your aoi profile syncs favorites, personal playlists, theme and cover style. Install the matching beatmaps on each computer. Audio, local paths and listening history stay on your device.
+
+</details>
+
+<details>
+<summary><b>Build from source</b></summary>
+
+On Windows x64, install the Rust stable MSVC toolchain, Visual Studio Build Tools with C++, Windows SDK and WebView2.
+
+```powershell
+cargo test --locked --release
+cargo test --locked --release --manifest-path engine/Cargo.toml
+cargo build --locked --release
+```
+
+The executable is written to `target/release/aoi.exe`. [Development guide in Russian](GUIDE.md#разработка) · [Self-host profile sync](server/README.md) · [Contributing](CONTRIBUTING.md)
+
+</details>
+
+---
+
+<sub>Independent osu! community project · Windows x64 · Rust + Tauri · <a href="web/Notices.txt">Third-party notices</a></sub>
+
+<sub>Screenshots use an illustrated demo library. Music and beatmaps are not bundled.</sub>
