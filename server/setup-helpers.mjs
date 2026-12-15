@@ -1,5 +1,17 @@
 import {readFileSync,existsSync} from 'node:fs'
 
+export function numericId(input){
+ const id=input.trim()
+ return /^[1-9]\d*$/.test(id)?id:null
+}
+
+export function missingFields(health,origin){
+ if(health?.app!=='aoi'||health.callback!==origin+'/oauth/callback'||
+    typeof health.clientIdReady!=='boolean'||typeof health.clientSecretReady!=='boolean'||
+    health.configured!==(health.clientIdReady&&health.clientSecretReady))return null
+ return [!health.clientIdReady&&'OSU_CLIENT_ID',!health.clientSecretReady&&'OSU_CLIENT_SECRET'].filter(Boolean)
+}
+
 export function ownerBinding(path){
  if(!existsSync(path))return null
  const config=JSON.parse(readFileSync(path,'utf8'))

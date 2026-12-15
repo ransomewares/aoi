@@ -3,9 +3,26 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,writeFileSync,unlinkSync,rmdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {deploymentOrigin,ownerBinding,readAddress} from './setup-helpers.mjs'
+import {deploymentOrigin,ownerBinding,readAddress,numericId,missingFields} from './setup-helpers.mjs'
 
 const origin='https://aoi-sync.example.workers.dev'
+test('Reject empty and malformed IDs before calling Wrangler',()=>{
+ for(const raw of ['','\n','0','012','-1','4.2','abc','123 45'])assert.equal(numericId(raw),null)
+ assert.equal(numericId(' 42\r\n'),'42')
+})
+
+test('Resume without overwriting fields already set on this server',()=>{
+ const ready={app:'aoi',callback:origin+'/oauth/callback',clientIdReady:true,clientSecretReady:true,configured:true}
+ assert.deepEqual(missingFields(ready,origin),[])
+ const partial={...ready,configured:false}
+ assert.deepEqual(missingFields({...partial,clientIdReady:false},origin),['OSU_CLIENT_ID'])
+ assert.deepEqual(missingFields({...partial,clientSecretReady:false},origin),['OSU_CLIENT_SECRET'])
+ assert.deepEqual(missingFields({...partial,clientIdReady:false,clientSecretReady:false},origin),['OSU_CLIENT_ID','OSU_CLIENT_SECRET'])
+ assert.equal(missingFields(partial,origin),null)
+ assert.equal(missingFields({...ready,callback:'https://example.com/oauth/callback'},origin),null)
+ assert.equal(missingFields({...ready,clientIdReady:undefined},origin),null)
+})
+
 const report=(targets,worker_name='aoi-sync')=>[
  JSON.stringify({type:'wrangler-session'}),
  JSON.stringify({type:'deploy',version:1,worker_name,targets})

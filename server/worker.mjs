@@ -17,12 +17,12 @@ const base = {
 }
 const json = (body,status=200) => Response.json(body,{status,headers:base})
 const fail = (status, error) => json({error},status)
-function page(text,code='',status=200){
+function page(text,code='',status=200,note=''){
   return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>aoi · osu!</title><style>body{background:#101014;color:#f5f4fb;font:17px/1.6 system-ui;margin:0;display:grid;place-items:center;min-height:100vh}
   main{text-align:center;width:min(440px,83vw)}b{font-size:30px;color:#ff88ac;letter-spacing:-1px}h1{font-size:26px;line-height:1.3}
   p{color:#aaaab7;font-size:15px}strong{padding:10px 24px 12px;display:inline-block;font:600 36px/1.6 ui-monospace,monospace;letter-spacing:.13em;background:#25242b;border-radius:20px;user-select:all}</style>
-  <main><b>aoi</b><h1>${text}</h1>${code?'<strong>'+code+'</strong><p>Введи код только в своём плеере aoi в течение 3 минут. Никому его не отправляй.</p>':''}</main></html>`,{status,headers:{...base,'Content-Type':'text/html; charset=utf-8'}})
+  <main><b>aoi</b><h1>${text}</h1>${code?'<strong>'+code+'</strong><p>Введи код только в своём плеере aoi в течение 3 минут. Никому его не отправляй.</p>':''}${note?'<p>'+note+'</p>':''}</main></html>`,{status,headers:{...base,'Content-Type':'text/html; charset=utf-8'}})
 }
 const stmt=(db,query,...args)=>db.prepare(query).bind(...args)
 async function body(req,limit=2048){
@@ -50,27 +50,37 @@ function valid(p){
     && new Set(p.books.map(b=>b.id)).size===p.books.length
     && [p.theme,p.shape].every(k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,24}$/.test(k))
 }
+class ProviderError extends Error {
+  constructor(status){super('osu!');this.status=status}
+}
 async function provider(path,opts){
-  const r=await fetch('https://osu.ppy.sh/'+path,{...opts,headers:{Accept:'application/json',...opts.headers},redirect:'error',signal:AbortSignal.timeout(10000)})
-  if(!r.ok)throw Error('osu!')
+  // The pinned Workers runtime rejects redirect:'error' before making a request.
+  // Never follow a redirect with app credentials or a user's bearer token.
+  const r=await fetch('https://osu.ppy.sh/'+path,{...opts,headers:{Accept:'application/json',...opts.headers},redirect:'manual',signal:AbortSignal.timeout(10000)})
+  if(!r.ok)throw new ProviderError(r.status)
   return await r.json()
 }
 async function route(req,env){
   const url=new URL(req.url),path=url.pathname,method=req.method,db=env.DB
   const callback=url.origin+'/oauth/callback'
   if(method==='OPTIONS')return new Response(null,{status:204,headers:base})
-  if(path==='/health')return json({app:'aoi',configured:Boolean(env.OSU_CLIENT_SECRET&&env.OSU_CLIENT_ID),callback})
+  const clientId=String(env.OSU_CLIENT_ID??'').trim()
+  const clientSecret=String(env.OSU_CLIENT_SECRET??'').trim()
+  const clientIdReady=/^[1-9]\d*$/.test(clientId)
+  const clientSecretReady=Boolean(clientSecret)&&! /\s/.test(clientSecret)&&clientSecret!==clientId
+  const configured=clientIdReady&&clientSecretReady
+  if(path==='/health')return json({app:'aoi',configured,callback,clientIdReady,clientSecretReady})
   if(path==='/'&&method==='GET')return page('Сервис синхронизации aoi')
   const ip=req.headers.get('CF-Connecting-IP')
   const limiter=path.startsWith('/oauth/')||path==='/v1/finish'?env.AUTH_LIMIT:env.API_LIMIT
   if(ip&&limiter&&!(await limiter.limit({key:ip})).success)return fail(429,'retry')
   if(path==='/oauth/start'&&method==='GET'){
-    if(!env.OSU_CLIENT_SECRET||!env.OSU_CLIENT_ID)return page('Вход ещё не настроен владельцем aoi', '',503)
+    if(!configured)return page('Вход ещё не настроен владельцем aoi', '',503)
     const challenge=url.searchParams.get('challenge')
     if(!tokenPattern.test(challenge))return fail(400,'challenge')
     const state=random(),nonce=random()
     await stmt(db,'INSERT INTO login(state,challenge,expires) VALUES (?,?,?)',await digest(state+nonce),challenge,now()+600).run()
-    const q=new URLSearchParams({client_id:env.OSU_CLIENT_ID,redirect_uri:callback,response_type:'code',scope:'identify',state})
+    const q=new URLSearchParams({client_id:clientId,redirect_uri:callback,response_type:'code',scope:'identify',state})
     return new Response(null,{status:302,headers:{...base,Location:'https://osu.ppy.sh/oauth/authorize?'+q,
       'Set-Cookie':'__Host-aoi='+nonce+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=600'}})
   }
@@ -83,16 +93,24 @@ async function route(req,env){
     if(!row)return page('Ссылка устарела. Начни вход заново.', '',400)
     const code=url.searchParams.get('code')
     if(!code)return page('Вход отменён. Можно закрыть вкладку.')
+    let stage='Обмен кода'
     try{
-      const payload=new URLSearchParams({client_id:env.OSU_CLIENT_ID,client_secret:env.OSU_CLIENT_SECRET,grant_type:'authorization_code',code,redirect_uri:callback})
+      const payload=new URLSearchParams({client_id:clientId,client_secret:clientSecret,grant_type:'authorization_code',code,redirect_uri:callback})
       const auth=await provider('oauth/token',{method:'POST',body:payload,headers:{'Content-Type':'application/x-www-form-urlencoded'}})
       if(!auth.access_token)throw Error('missing token')
+      stage='Загрузка профиля osu!'
       const me=await provider('api/v2/me',{headers:{Authorization:'Bearer '+auth.access_token}})
       if(!Number.isSafeInteger(me.id)||me.id<=0||typeof me.username!=='string')throw Error('identity')
+      stage='Сохранение кода aoi'
       const pin=String(crypto.getRandomValues(new Uint32Array(1))[0]%100000000).padStart(8,'0')
       await stmt(db,'UPDATE login SET proof=?,uid=?,name=?,expires=? WHERE challenge=?',await digest(row.challenge+pin),me.id,me.username.slice(0,64),now()+180,row.challenge).run()
       return page('Подтверди вход в плеере',pin)
-    }catch{return page('osu! не подтвердил вход. Попробуй ещё раз.', '',502)}
+    }catch(error){
+      const status=error instanceof ProviderError?error.status:0
+      const reason=status?' · HTTP '+status:error?.name==='TimeoutError'?' · время ожидания истекло':''
+      const retry=status===429?'Подожди минуту и начни вход заново из плеера.':'Начни вход заново из плеера.'
+      return page('Не удалось завершить вход','',502,stage+reason+'. '+retry)
+    }
   }
   if(path==='/v1/finish'&&method==='POST'){
     const data=await body(req)

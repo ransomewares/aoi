@@ -8,11 +8,15 @@ const env={OSU_CLIENT_ID:'42',OSU_CLIENT_SECRET:'fixture',DB:{
  prepare(q){return {bind(...args){const s=sql.prepare(q);return {first:()=>s.get(...args),run:()=>({meta:s.run(...args)})}}}},
  batch(a){return a.map(s=>s.run())}
 }}
-let uid=101
+let uid=101,failAt=''
 const host='https://aoi-sync.example.workers.dev'
 const run=(url,method='GET',token='',body,headers={})=>worker.fetch(new Request(host+url,{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,...headers},body:body?JSON.stringify(body):undefined}),env)
 globalThis.fetch=async (url,opts)=>{
+ assert.equal(opts.redirect,'manual')
+ if(failAt&&url.endsWith(failAt))return new Response('internal-only',{status:307,headers:{Location:'https://example.invalid/'}})
  if(url==='https://osu.ppy.sh/oauth/token'){
+  assert.equal(opts.body.get('client_id'),'42')
+  assert.equal(opts.body.get('client_secret'),'fixture')
   assert.equal(opts.body.get('redirect_uri'),host+'/oauth/callback')
   assert.equal(opts.body.get('code'),'fake-code')
   return Response.json({access_token:'provider-only'})
@@ -28,11 +32,20 @@ async function login(){
  const start=await run('/oauth/start?challenge='+challenge)
  const next=new URL(start.headers.get('Location'))
  assert.equal(next.searchParams.get('scope'),'identify')
+ assert.equal(next.searchParams.get('client_id'),'42')
  const cb='/oauth/callback?code=fake-code&state='+next.searchParams.get('state')
  assert.equal((await run(cb)).status,400)
  const cookie={Cookie:start.headers.get('Set-Cookie').split(';')[0]}
- const html=await (await run(cb,'GET','',null,cookie)).text()
+ const reply=await run(cb,'GET','',null,cookie)
+ const html=await reply.text()
  assert.equal((await run(cb,'GET','',null,cookie)).status,400)
+ if(failAt){
+  assert.equal(reply.status,502)
+  assert.match(html,failAt==='oauth/token'?/Обмен кода · HTTP 307/:/Загрузка профиля osu! · HTTP 307/)
+  assert.doesNotMatch(html,/internal-only|example\.invalid|fake-code|provider-only|fixture|<strong>/)
+  return
+ }
+ assert.equal(reply.status,200)
  const pin=html.match(/<strong>(\d+)<\/strong>/)[1]
  assert.equal((await run('/v1/finish','POST','',{verifier:'0'.repeat(64),pin})).status,401)
  const data=await (await run('/v1/finish','POST','',{verifier,pin})).json()
@@ -42,6 +55,16 @@ async function login(){
  return data.token
 }
 const endpoint='/v1/profile',profile={likes:['s1','s456'],books:[{id:'abcdefgh',name:'one',keys:['s1']}],theme:'rose',shape:'wide'}
+for(const [id,secret,idOK,secretOK] of [
+ [' 42\n',' fixture ',true,true],['','fixture',false,true],['42','   ',true,false],['bad','fixture',false,true],['42','42',true,false]
+]){
+ const cfg={...env,OSU_CLIENT_ID:id,OSU_CLIENT_SECRET:secret}
+ const result=await worker.fetch(new Request(host+'/health'),cfg)
+ assert.deepEqual(await result.json(),{app:'aoi',configured:idOK&&secretOK,callback:host+'/oauth/callback',clientIdReady:idOK,clientSecretReady:secretOK})
+ if(!(idOK&&secretOK))assert.equal((await worker.fetch(new Request(host+'/oauth/start'),cfg)).status,503)
+}
+for(failAt of ['oauth/token','api/v2/me'])await login()
+failAt=''
 const token=await login()
 assert.equal((await run(endpoint)).status,401)
 assert.equal((await run(endpoint,'PUT',token,profile,{'If-Match':'0'})).status,200)

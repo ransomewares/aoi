@@ -1,25 +1,66 @@
-// Run interactively from the owner's computer. Only Wrangler prompts for OAuth credentials.
+// Run on the owner's computer. Only Wrangler handles the client secret.
 import {spawnSync} from 'node:child_process'
 import {readFileSync,writeFileSync,existsSync,mkdirSync,unlinkSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {randomUUID} from 'node:crypto'
-import {deploymentOrigin,ownerBinding,readAddress} from './setup-helpers.mjs'
+import {deploymentOrigin,ownerBinding,readAddress,numericId,missingFields} from './setup-helpers.mjs'
 import {fileURLToPath} from 'node:url'
 import {createInterface} from 'node:readline/promises'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const dbName='aoi-profiles', cfg='wrangler.owner.jsonc'
 const config=['--config',cfg]
-function wrangler(args,capture=false,extra={}){
- const r=spawnSync(process.execPath,['node_modules/wrangler/bin/wrangler.js',...args],{env:{...process.env,WRANGLER_SEND_METRICS:'false',WRANGLER_HIDE_BANNER:'true',NO_COLOR:'1',...extra},encoding:'utf8',stdio:capture?['inherit','pipe','inherit']:'inherit'})
+function wrangler(args,capture=false,extra={},input){
+ const stdio=input!==undefined?['pipe','inherit','inherit']:capture?['inherit','pipe','inherit']:'inherit'
+ const r=spawnSync(process.execPath,['node_modules/wrangler/bin/wrangler.js',...args],{env:{...process.env,WRANGLER_SEND_METRICS:'false',WRANGLER_HIDE_BANNER:'true',NO_COLOR:'1',...extra},encoding:'utf8',stdio,input})
  if(r.status!==0){
   if(args[0]==='deploy')throw Error('Публикация не завершена. Если Cloudflare просит workers.dev, зарегистрируй поддомен по ссылке выше. Затем повтори Setup.cmd. База сохранена.')
   throw Error('Wrangler не завершил команду '+args[0]+'. Проверь сообщение выше и повтори запуск.')
  }
  return r.stdout
 }
-async function yes(prompt){
+async function ask(prompt){
  const ui=createInterface({input:process.stdin,output:process.stdout})
- try{return (await ui.question(prompt+' [y/N] ')).trim().toLowerCase()==='y'}finally{ui.close()}
+ try{return (await ui.question(prompt)).trim()}finally{ui.close()}
+}
+async function yes(prompt){
+ return (await ask(prompt+' [y/N] ')).toLowerCase()==='y'
+}
+async function status(origin,waitForKeys=false){
+ const until=Date.now()+30000
+ do{
+  try{
+   const response=await fetch(origin+'/health',{redirect:'error',signal:AbortSignal.timeout(6000)})
+   const missing=response.ok?missingFields(await response.json(),origin):null
+   if(missing&&(!waitForKeys||!missing.length))return missing
+  }catch{}
+  await new Promise(resolve=>setTimeout(resolve,2000))
+ }while(Date.now()<until)
+ throw Error('Сервер пока не подтвердил настройки. Проверь '+origin+'/health и повтори Connect.cmd.')
+}
+async function connect(origin){
+ const fields=await status(origin)
+ if(!fields.length){
+  console.log('Данные приложения уже сохранены. Проверь вход в aoi.')
+  return true
+ }
+ console.log('\nОткрой приложение aoi в https://osu.ppy.sh/home/account/edit#oauth или зарегистрируй его.\n\nИмя приложения    aoi\nCallback URL      '+origin+'/oauth/callback\n')
+ console.log('Если продолжишь позже, запусти Connect.cmd.')
+ if(!await yes('Заполнить недостающие поля ('+fields.join(', ')+')?'))return false
+ if(fields.includes('OSU_CLIENT_ID')){
+  let id
+  do{
+   id=numericId(await ask('ID приложения (только цифры) > '))
+   if(!id)console.log('Нужен числовой ID из настроек приложения osu!. Введи его ещё раз.')
+  }while(!id)
+  wrangler(['secret','put','OSU_CLIENT_ID',...config],false,{},id)
+ }
+ if(fields.includes('OSU_CLIENT_SECRET')){
+  console.log('\nВставь Client Secret в скрытый запрос Wrangler. Нажми Enter один раз.')
+  wrangler(['secret','put','OSU_CLIENT_SECRET',...config])
+ }
+ await status(origin,true)
+ console.log('Сервер подтвердил наличие ключей. Проверь вход в настройках aoi.')
+ return true
 }
 async function prepare(){
  wrangler(['login'])
@@ -42,7 +83,7 @@ function deploy(){
  const report=resolve('.wrangler','aoi-'+randomUUID()+'.jsonl')
  try{
   // Both stdin and stdout must stay attached to the terminal for Wrangler prompts.
-  wrangler(['deploy',...config],false,{WRANGLER_OUTPUT_FILE_PATH:report})
+  wrangler(['deploy','--keep-vars',...config],false,{WRANGLER_OUTPUT_FILE_PATH:report})
   const origin=existsSync(report)?deploymentOrigin(readFileSync(report,'utf8')):null
   if(!origin)throw Error('Wrangler не вернул адрес aoi-sync.workers.dev. Проверь Workers & Pages → aoi-sync → Settings → Domains & Routes.')
   writeFileSync('address.txt',origin+'\n'+origin+'/oauth/callback\n')
@@ -67,25 +108,13 @@ async function publish(){
   }
   origin=deploy()
  }
- console.log('\nОткрой https://osu.ppy.sh/home/account/edit#oauth и зарегистрируй приложение.\n\nИмя приложения    aoi\nCallback URL      '+origin+'/oauth/callback\n')
- console.log('Если продолжишь позже, запусти Connect.cmd. Повторно публиковать Worker не нужно.')
- if(!await yes('Готово? Дальше Wrangler по очереди запросит Client ID и Client Secret. Не публикуй секрет.'))return
- for(const key of ['OSU_CLIENT_ID','OSU_CLIENT_SECRET']){
-  console.log('\nВведи '+key+' в запросе Wrangler.')
-  wrangler(['secret','put',key,...config])
- }
  console.log('\nАдрес сервера для настроек плеера\n'+origin)
- let ready=false
- for(let i=0;i<5;i++){
-  try{const h=await (await fetch(origin+'/health',{signal:AbortSignal.timeout(6000)})).json();ready=h.configured&&h.callback===origin+'/oauth/callback'&&h.app==='aoi'}catch{}
-  if(ready)break
-  await new Promise(r=>setTimeout(r,2000))
- }
- if(!ready){console.log('Проверь '+origin+'/health после обновления DNS.');return}
- console.log('Сервер подтвердил наличие ключей. Проверь вход в настройках aoi.')
+ if(!await connect(origin))return
+ const path='../web/cloud.js'
+ const source=readFileSync(path,'utf8')
+ if(source.includes("const defaultHost='"+origin+"';"))return
  if(await yes('Подставить публичный адрес в исходники для следующей сборки плеера?')){
-  const path='../web/cloud.js'
-  writeFileSync(path,readFileSync(path,'utf8').replace(/const defaultHost='[^']*';/,"const defaultHost='"+origin+"';"))
+  writeFileSync(path,source.replace(/const defaultHost='[^']*';/,"const defaultHost='"+origin+"';"))
  }
 }
 publish().catch(e=>{console.error(e.message);process.exitCode=1})
