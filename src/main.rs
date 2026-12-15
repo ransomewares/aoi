@@ -336,7 +336,8 @@ fn main() {
             presence::discord,
             immersive,
             library::save_card,
-            desktop::open_update
+            desktop::open_update,
+            desktop::open_beatmap
         ])
         .on_window_event(|w, event| match event {
             WindowEvent::CloseRequested { api, .. } => {

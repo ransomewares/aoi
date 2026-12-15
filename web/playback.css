@@ -4,10 +4,6 @@
 #soundPage .fadeControl{border-top:1px solid var(--thin);padding:11px 1px 5px;font-size:13px;font-weight:600}
 #fadeLabel{color:var(--pink);font-variant-numeric:tabular-nums}
 #crossfade{margin:6px 0 0;width:100%}
-.recapLink{display:flex;width:100%;border-radius:13px;background:var(--wash);gap:10px;color:var(--pink);padding:13px 15px;text-align:left;font-size:13px}
-.recapLink .grow{color:var(--soft);font-size:12px;font-weight:550}
-.recapLink .i{height:17px;width:17px}
-.recapLink:hover{background:color-mix(in srgb,var(--pink) 19%,transparent)}
 #shelfWrapped{margin-bottom:7px}
 #wrapped{width:min(528px,92vw);padding:20px 24px;overscroll-behavior:contain}
 #wrapped .bar{margin:0 0 12px}
@@ -25,7 +21,6 @@
 @media(max-height:650px){#wrapped{padding-block:14px}#wrappedData{gap:8px;margin-top:8px}#wrapped .bar{margin-bottom:8px}}
 @media(max-height:625px){
  #prefs #soundPage .setting{padding-block:7px}
- #prefs #soundPage .recapLink{padding-block:10px}
  #soundPage .fadeControl{padding-block:7px 3px}
  #prefs #prefTabs{margin-top:12px}
 }

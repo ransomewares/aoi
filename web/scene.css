@@ -1,0 +1,63 @@
+/* Let the cover's top edge cast a little light across the rest of the window. */
+body:not(.compact) header{background:transparent}
+#roomLight{position:fixed;inset:0 0 42vh;z-index:-1;pointer-events:none}
+#roomLight div{position:absolute;inset:0;opacity:0}
+#roomLight .lit{opacity:.16}
+.light #roomLight .lit{opacity:.135}
+:is(.compact,.boot) #roomLight,body:has(#immersion[open]) #roomLight{display:none}
+#right #artBox #image{touch-action:none}
+:root:not([data-shape=fit]) #right #panel #artBox :is(#image,.leaving)[style*="--crop"],
+#cinemaArt img[style*="--crop"]{object-position:var(--crop)}
+#panel #artBox.adjusting #image{cursor:grabbing}
+#artBox.adjusting #image{outline:2px solid #ffffff99;outline-offset:-2px}
+#panel #artBox #dimensions:focus-visible{opacity:1}
+#panel #artBox #dimensions{font-variant-numeric:tabular-nums;letter-spacing:.1px}
+#panel #artBox #dimensions:hover{color:white;background:#101018e0}
+#panel #artBox.adjusting:before{
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
+ background:linear-gradient(to right,transparent calc(100% - 1px),#ffffff59 0) 0 0 / 33.333% 100%,
+ linear-gradient(to top,transparent calc(100% - 1px),#ffffff59 0) 0 0 / 100% 33.333%
+}
+/* Immersion uses the same audio, timeline and artwork in both scenes. */
+#turntable{position:absolute;inset:0}
+#cinemaDisc,.vinylLight{display:none}
+#immersion.analog{
+ --wax:var(--pink);--sleeveTint:#8065a1;--blue:var(--wax);
+ background:radial-gradient(ellipse at 29% 27%,color-mix(in srgb,var(--sleeveTint) 39%,transparent),transparent 58%),
+ radial-gradient(ellipse at 72% 45%,color-mix(in srgb,var(--wax) 24%,transparent),transparent 54%),
+ linear-gradient(165deg,#13121c,#0b0b11 82%)
+}
+#cinemaMode[aria-pressed=true]{color:var(--pink);background:var(--wash);border-color:color-mix(in srgb,var(--pink) 28%,transparent)}
+.analog #turntable{
+ --size:min(47vh,41vw);height:var(--size);width:calc(1.59 * var(--size));left:50%;top:37%;translate:-50% -50%;
+}
+.analog #turntable #cinemaArt{
+ width:var(--size);height:100%;isolation:isolate;border-radius:calc(var(--size)*.024);
+ box-shadow:inset 0 0 0 1px #fff3,7px 15px 26px -9px #000b,2px 3px 4px #0003;overflow:hidden
+}
+.analog #turntable #cinemaArt::after{
+ background:linear-gradient(90deg,#ffffff33,transparent 1.1%,#08042942 1.6%,#ffffff44 2.1%,transparent 3%),
+ linear-gradient(135deg,#fff1,transparent 37%);
+ box-shadow:inset 0 0 0 1px #fff3
+}
+:root #immersion.analog #cinemaArt img{animation:none}
+.analog #turntable #cinemaDisc{
+ width:calc(var(--size)*.98);top:1%;left:auto;right:0;
+ box-shadow:0 12px 28px -8px #0009,0 0 0 1px #11111b,0 0 0 2px #ffffff23,inset 0 0 3px #ffffff40
+}
+#cinemaDisc:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent 8%,var(--wax) 14%,transparent 22% 55%,var(--wax) 62%,transparent 69%);opacity:.28}
+#cinemaDisc #cinemaLabel{width:37%;height:37%;box-shadow:0 0 0 2px var(--wax),0 0 0 5px #14141a,0 0 0 6px #ffffff29}
+.analog .vinylLight{display:block;position:absolute;inset:5% -1% 27%;opacity:.25;pointer-events:none}
+.analog .vinylLight svg{position:absolute;width:60%;height:100%;fill:none;stroke-width:.7;mask-image:linear-gradient(90deg,black,transparent 86%)}
+.analog .vinylLight .dawn{stroke:var(--wax)}
+.analog #cinemaTitle{font-size:clamp(28px,min(5vh,4.6vw),80px);white-space:nowrap;display:block;text-overflow:ellipsis}
+.analog #cinemaArtist{margin-top:5px}
+.analog .cinemaTimeline{margin-top:clamp(12px,3vh,44px)}
+.analog .cinemaBottom{bottom:5vh}
+@media(prefers-reduced-motion:no-preference){
+ :root:not(.still,.software) #roomLight div{transition:opacity .55s ease}
+ :root:not(.still,.software) #immersion.analog[open] #cinemaLabel{animation:spin 8s linear infinite}
+ :root:not(.still,.software) #immersion.analog[open].paused #cinemaLabel{animation-play-state:paused}
+ :root:not(.still,.software) #immersion.analog[open] #cinemaDisc{animation:dropRecord .78s var(--ease) both}
+}
+@keyframes dropRecord{from{transform:translateX(-54%)}to{transform:none}}

@@ -60,7 +60,7 @@
   next.removeAttribute('id');next.alt='';next.draggable=false;
   for(const prev of [...art.children])if(prev!==old)prev.remove();
   art.prepend(next);
-  const fade=old&&motion(old,[{opacity:1},{opacity:0}],510);
+  const fade=old&&motion(old,[{opacity:1},{opacity:0}],Math.max(510,artFadeUntil-performance.now()));
   if(fade)fade.onfinish=fade.oncancel=()=>old.remove();
   else old?.remove()
  }
@@ -105,7 +105,7 @@
  }
  function enter(){
   if(!current||document.querySelector('dialog[open]')||document.body.classList.contains('compact'))return;
-  panel.showModal();panel.querySelector(':focus')?.blur();refresh();cover();requestWave();
+  panel.showModal();paintLabel();panel.querySelector(':focus')?.blur();refresh();cover();requestWave();
   window.__TAURI__.core.invoke('immersive',{enabled:true}).catch(()=>notify(tr('Не удалось открыть полный экран'),true))
  }
  panel.addEventListener('close',()=>{

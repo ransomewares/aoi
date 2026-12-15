@@ -35,11 +35,12 @@ function revealArt(old,next){
  const box=$('artBox');
  for(const item of box.querySelectorAll('.leaving'))if(item!==old)item.remove();
  motions.get(old)?.cancel();
- const fade=motion(next,[{opacity:0},{opacity:1}],360);
+ const duration=Math.max(360,artFadeUntil-performance.now());
+ const fade=motion(next,[{opacity:0},{opacity:1}],duration);
  if(!fade||!old.naturalWidth||old.hidden){old.remove();return}
  // Transparent edges and letterboxing need the previous image to fade out too.
  if(['wide','fit'].includes(document.documentElement.dataset.shape)){
-  const leave=motion(old,[{opacity:1},{opacity:0}],360);
+  const leave=motion(old,[{opacity:1},{opacity:0}],duration);
   leave.oncancel=leave.onfinish=()=>old.remove()
  }else fade.oncancel=fade.onfinish=()=>old.remove()
 }
@@ -57,6 +58,7 @@ function ambientArt(data,color){
  }
  fresh.style.backgroundImage=data?'radial-gradient(ellipse at 18% 14%, '+tint(2,3)+', transparent 64%),radial-gradient(ellipse at 80% 34%, '+tint(21,8)+', transparent 70%),linear-gradient(164deg,'+tint(12,13)+', transparent 85%)':'none';
  fresh.style.setProperty('--tone',color||'transparent');
+ paintRoom(data&&tint(2,4),color);
  for(const layer of haze.children)layer.classList.toggle('lit',fresh===layer&&!!data);
 }
 const keyMap=[
@@ -65,6 +67,7 @@ const keyMap=[
  ['Перемотка на 5 секунд','←','→'],['Громкость','−','+'],
  ['Включить или выключить звук','M'],['Поиск','Ctrl','K'],['Мини-плеер','Ctrl','M'],
  ['Обновить медиатеку','F5'],['Начало и конец повтора','[',']'],
+ ['Включить следующим из поиска','Shift','Enter'],['Найти текущий трек','Ctrl','L'],
  ['Снять повтор фрагмента','Esc'],['Меню трека','Правый клик']
 ];
 function shortcuts(){
@@ -114,7 +117,7 @@ window.addEventListener('aoi-language',()=>{
  if(root)$('status').title=root+tr(' · Сменить папку');
  if(current){
   const t=current;
-  image.alt=tr('Фон карты');
+  trackLinks(t);image.alt=tr('Фон карты');
   $('play').title=player.paused?tr('Слушать (Пробел)'):tr('Пауза (Пробел)');
   $('queue').title=fmt(up.length)+tr(' в очереди');
   $('format').textContent=t.hasAudio?t.format:tr('Только фон');

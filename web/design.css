@@ -379,7 +379,7 @@ input[type=checkbox]:before{transition:transform .28s var(--ease),background .18
  linear-gradient(125deg,#fff1,transparent 37%);
  border-color:#ffffff30;pointer-events:none
 }
-:root[data-shape=vinyl] #artBox:has(#image:not([hidden])) #record{
+:root[data-shape=vinyl] #artBox:has(#image:not([hidden])) #record,.analog #cinemaDisc{
  display:grid;place-items:center;position:absolute;pointer-events:none;
  width:calc(var(--sleeve)*.96);aspect-ratio:1;border-radius:50%;
  top:calc(50cqh - var(--sleeve)*.48);left:calc(50cqw - var(--sleeve)*.211);
@@ -389,8 +389,8 @@ input[type=checkbox]:before{transition:transform .28s var(--ease),background .18
   conic-gradient(from 6deg,#111119,#22232b 9%,#4c4a59 13%,#131220 19%,#090911 25%,#292833 32%,#595566 37%,#16141e 42%,#0b0b13 51%,#2b2b38 62%,#111119 75%);
  box-shadow:0 10px 24px -11px #0009,0 0 0 1px #11111b,0 0 0 2px #ffffff16
 }
-#recordLabel{position:absolute;width:35%;height:35%;border-radius:50%;box-shadow:0 0 0 2px var(--pink),0 0 0 5px #14141a,0 0 0 6px #ffffff29}
-#record:after{content:'';position:absolute;background:#110d18;border:1px solid #fff9;width:4%;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 3px #0004}
+#recordLabel,#cinemaLabel{position:absolute;width:35%;height:35%;border-radius:50%;box-shadow:0 0 0 2px var(--pink),0 0 0 5px #14141a,0 0 0 6px #ffffff29}
+#record:after,#cinemaDisc:after{content:'';position:absolute;background:#110d18;border:1px solid #fff9;width:4%;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 3px #0004}
 :root[data-shape=vinyl] #artBox:has(#image:not([hidden])) .glass{z-index:2}
 :root[data-shape=vinyl] #artBox #dimensions{left:calc(var(--edge) + 10px);bottom:calc(50cqh - var(--sleeve)*.5 + 10px)}
 :root[data-shape=vinyl] #artBox #expand{right:calc(var(--edge) + 9px);top:calc(50cqh - var(--sleeve)*.5 + 9px)}

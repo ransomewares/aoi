@@ -1,0 +1,75 @@
+/* Artwork and wordmark scale as a unit from the live thumbnail to a full window. */
+#loader.opening,#introSample,#introPreview{background:var(--base);isolation:isolate;overflow:hidden;container-type:size}
+#loader.opening:not(.quickLoad){inset:0}
+#loader.departing{pointer-events:none}
+.opening{--glint:color-mix(in srgb,var(--pink) 28%,transparent);--blue:#8e85ff}
+.opening.illustrated{color:#fff}
+.introScene,.introScene .sky,.introScene .ribbons,.introScene::before{position:absolute;inset:0;pointer-events:none}
+.introScene{overflow:hidden}
+.introScene::before{content:"";background:var(--backdrop) center 42% / cover}
+.illustrated .introScene::before{background-image:linear-gradient(180deg,#100f20a8,#110f20be 37%,#090a19dc),var(--backdrop)}
+.introScene .sky{
+ background:radial-gradient(ellipse 42% 52% at 45% 44%,var(--glint),transparent 82%),
+ radial-gradient(ellipse 40% 42% at 73% 47%,color-mix(in srgb,var(--blue) 20%,transparent),transparent),
+ radial-gradient(ellipse at 38% 105%,color-mix(in srgb,var(--pink) 9%,transparent),transparent 64%)
+}
+.introScene .ribbons{height:83%;top:4%;opacity:.66}
+.illustrated .ribbons{opacity:.42}
+.introScene .ribbons svg{position:absolute;width:55%;height:100%;fill:none;stroke-width:.85;mask-image:linear-gradient(90deg,black 18%,#000b 57%,transparent 93%)}
+.ribbons .dawn{stroke:var(--pink);left:-2%}
+.ribbons .dusk{stroke:color-mix(in srgb,var(--blue) 82%,var(--pink));right:-2%;scale:-1 1}
+.seal{width:min(54cqh,48cqw);aspect-ratio:1;position:absolute;left:50%;top:43%;translate:-50% -50%;display:grid;place-items:center}
+.orbit,.orbit::after,.orbit::before{position:absolute;inset:5%;border-radius:50%;border:1px solid color-mix(in srgb,currentColor 10%,transparent)}
+.orbit::after,.orbit::before{content:"";inset:-5%;opacity:.45}
+.orbit::before{inset:6%;opacity:.55}
+.orbit i,.orbit i::after{position:absolute;display:block;border-radius:100%;width:1cqh;height:1cqh;left:50%;translate:-50% -50%;background:var(--pink);box-shadow:0 0 1.8cqh var(--pink)}
+.orbit i::after{content:"";top:min(48.6cqh,43.2cqw);opacity:.65;width:.6cqh;height:.6cqh}
+.orbit{rotate:42deg}
+.seal .signature{position:relative;width:51%;height:auto;overflow:visible;translate:2% -2%}
+.signature .spark{transform-box:fill-box;transform-origin:center}
+#loader .loadInfo{text-align:center;display:flex;flex-direction:column;align-items:center;width:92%;position:absolute;top:76%;gap:13px}
+#loader .meter{width:clamp(170px,21cqw,310px);margin:0;height:3px;background:color-mix(in srgb,currentColor 11%,transparent)}
+#loader #progress{background:var(--pink);border-radius:9px;transition:width .18s ease-out}
+#loader.scanning #progress{width:38%!important;transform:translateX(80%)}
+#loader #loadTitle{font-size:clamp(14px,1.9cqh,18px);font-weight:680;line-height:1.28;letter-spacing:-.3px}
+#loader #loadText{color:inherit;opacity:.65;font-size:13px;font-variant-numeric:tabular-nums}
+#loader:is(.noIntro,.quickLoad,.loadError) .introScene{display:none}
+#loader:is(.noIntro,.quickLoad,.loadError){color:var(--fg)}
+#loader:is(.noIntro,.quickLoad,.loadError) .loadInfo{position:static}
+#loader.loadError #loadText{max-height:46cqh;overflow:auto}
+#loader #recover{gap:10px;margin-top:12px}
+#themes #launchOpen{margin-right:10px;color:var(--pink);background:var(--wash);border-radius:20px;font-size:12px;padding:0 12px;gap:6px;min-height:31px}
+#launchOpen svg{width:13px;height:13px}
+#introSample{position:relative;display:block;width:100%;height:auto;aspect-ratio:1.9;min-height:120px;border-radius:16px;margin-bottom:16px;box-shadow:0 0 0 1px var(--stroke)}
+#introSample:not(:disabled):hover{box-shadow:0 0 0 2px var(--pink)}
+#introSample span{position:absolute;bottom:9px;right:11px;opacity:.7}
+#introSample.noIntro :is(.introScene,span){display:none}
+#introSample.noIntro{display:none}
+#introNote{font-size:13px;color:var(--muted);margin:13px 0 0}
+#introPreview{padding:0;position:fixed;inset:0;max-height:none;max-width:none;width:100vw;height:100vh;border:0;margin:0;border-radius:0;cursor:pointer}
+#introPreview .exit{position:absolute;top:16px;right:16px;z-index:2;color:inherit;background:#80808030}
+#introPreview .seal,#introSample .seal{top:50%}
+#introPreview .ribbons,#introSample .ribbons{top:10%}
+#introPreview .sky,#introSample .sky{translate:0 5%}
+#introPreview::backdrop{background:var(--base)}
+@media(max-width:580px){
+ #themes #launchOpen{font-size:11px;padding:0 8px;min-height:26px;margin-right:4px}
+ #launchSettings{padding:13px}
+ #introChoices{flex-wrap:wrap}
+ #introChoices button{flex:1 0 40%;font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+ :root:not(.still,.software) .signature path:not(.spark){animation:writeMark .88s cubic-bezier(.15,.55,.18,1) both;stroke-dasharray:1.01}
+ :root:not(.still,.software) .signature path:nth-child(2){animation-delay:.11s}
+ :root:not(.still,.software) .signature path:nth-child(3){animation-delay:.2s}
+ :root:not(.still,.software) .signature .spark{animation:lightStar .65s .38s cubic-bezier(.2,.82,.22,1.38) both}
+ :root:not(.still,.software) .orbit{animation:spinSeal 19s linear infinite}
+ :root:not(.still,.software) .introScene .ribbons svg{animation:floatSilk 6s ease-in-out alternate infinite}
+ :root:not(.still,.software) .introScene .ribbons .dusk{animation-delay:-4s}
+ :root:not(.still) #loader.scanning #progress{animation:scanMusic 1.45s ease-in-out alternate infinite}
+}
+@keyframes writeMark{from{stroke-dashoffset:1.01;opacity:.15}to{stroke-dashoffset:0;opacity:1}}
+@keyframes lightStar{from{scale:0;rotate:-90deg}to{scale:1;rotate:0deg}}
+@keyframes spinSeal{to{rotate:402deg}}
+@keyframes floatSilk{from{transform:translateY(-4%) scaleY(.88)}to{transform:translateY(3%) scaleY(1.09)}}
+@keyframes scanMusic{from{transform:translateX(-22%)}to{transform:translateX(186%)}}

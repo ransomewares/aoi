@@ -18,6 +18,7 @@ const transitions=(()=>{
    write(input.id,input.checked);
    if(input===smart){
     if(shuffle){
+     forgetQueueEdit();
      const pins=up.slice(0,manual);
      up=pins.concat(randomized(up.slice(manual),pins.at(-1)||current));queueChanged()
     }

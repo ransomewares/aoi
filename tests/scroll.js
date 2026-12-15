@@ -40,7 +40,7 @@
   const q=$('queueRows'),elapsed=[],count=q.querySelectorAll('.item').length;
   for(let i=0;i<20;i++){
    const start=clockMs();
-   q.querySelector('.item button:nth-last-child(2)').click();q.getBoundingClientRect();
+   q.querySelector('.item .handle').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown'}));q.getBoundingClientRect();
    elapsed.push(clockMs()-start);await frame()
   }
   await log(['queue',up.length,count,+elapsed.reduce((a,b)=>a+b).toFixed(1),+Math.max(...elapsed).toFixed(2),document.images.length]);

@@ -4,9 +4,10 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' http://beats.localhost https://a.ppy.sh https://osu.ppy.sh/images/layout/ blob: data:; media-src 'self' http://beats.localhost; connect-src 'self' https://api.github.com/repos/ransomewares/aoi/releases/latest https://*.workers.dev http://beats.localhost http://ipc.localhost ipc: blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>aoi</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css"><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="panorama.css"><link rel="stylesheet" href="updates.css"><link rel="stylesheet" href="listening.css"><link rel="stylesheet" href="playback.css">
-<script defer src="stretch.js"></script><script defer src="locale.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="marks.js"></script><script defer src="sequence.js"></script><script defer src="player.js"></script><script defer src="window.js"></script><script defer src="sync.js"></script><script defer src="cloud.js"></script><script defer src="connect.js"></script><script defer src="transitions.js"></script><script defer src="design.js"></script><script defer src="updates.js"></script><script defer src="listening.js"></script><script defer src="cards.js"></script><script defer src="journal.js"></script><script defer src="wrapped.js"></script></head>
+<link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css"><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="panorama.css"><link rel="stylesheet" href="updates.css"><link rel="stylesheet" href="listening.css"><link rel="stylesheet" href="playback.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="launch.css"><link rel="stylesheet" href="scene.css">
+<script defer src="stretch.js"></script><script defer src="locale.js"></script><script defer src="search.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="marks.js"></script><script defer src="sequence.js"></script><script defer src="player.js"></script><script defer src="window.js"></script><script defer src="sync.js"></script><script defer src="cloud.js"></script><script defer src="connect.js"></script><script defer src="transitions.js"></script><script defer src="design.js"></script><script defer src="updates.js"></script><script defer src="listening.js"></script><script defer src="cards.js"></script><script defer src="journal.js"></script><script defer src="wrapped.js"></script><script defer src="organize.js"></script><script defer src="launch.js"></script><script defer src="scene.js"></script></head>
 <body class="boot">
+<div id="roomLight" aria-hidden="true"><div></div><div></div></div>
 <header data-tauri-drag-region>
  <div class="brand" data-tauri-drag-region><button class="brandMark" title="Оформление"></button>aoi</div>
  <span class="divider"></span><button id="status" class="plain" title="Открыть папку osu!"><i></i><span id="sourceKind">Папка osu!</span><span data-icon="down"></span></button>
@@ -14,7 +15,6 @@
  <nav id="switchView"><button id="toLibrary" class="active" data-icon="stack">Медиатека</button><button id="toStage" data-icon="wave">Плеер</button></nav>
  <div class="grow" data-tauri-drag-region></div>
  <button class="plain" id="open" data-icon="folder">Мои файлы</button><span class="divider"></span>
- <button class="icon" id="refresh" data-icon="refresh" title="Обновить библиотеку (F5)"></button>
  <button class="icon" id="theme" data-icon="palette" title="Оформление"></button>
  <button class="icon" id="mini" data-icon="mini" title="Мини-плеер поверх окон (Ctrl M)"></button>
  <button class="icon" id="settings" data-icon="gear" title="Настройки"></button>
@@ -28,7 +28,7 @@
 <main>
  <section id="left">
   <div class="row heading"><h1 class="el" id="section">Медиатека</h1><span id="total" class="count">0</span><div class="grow"></div><button id="select" class="plain" data-icon="select">Выбрать</button></div>
-  <div class="search row"><span data-icon="search"></span><input id="query" placeholder="Трек, исполнитель, маппер или ID" spellcheck="false" autocomplete="off" aria-label="Поиск"><kbd>Ctrl K</kbd><button id="clear" class="icon" data-icon="close" title="Сбросить поиск" hidden></button></div>
+  <div class="search row"><span data-icon="search"></span><input id="query" maxlength="300" role="combobox" aria-controls="scroll" aria-autocomplete="list" aria-expanded="true" placeholder="Трек, исполнитель, маппер или ID" spellcheck="false" autocomplete="off" aria-label="Поиск"><kbd id="searchHint">Ctrl K</kbd><button id="clear" class="icon" data-icon="close" title="Сбросить поиск" hidden></button></div>
   <div class="row filters">
    <button id="all" class="chip on" data-icon="disc">Все</button><button id="faves" class="chip" data-icon="heart">Избранное</button><button id="lists" class="chip" data-icon="list">Плейлисты</button><button id="collections" class="chip" data-icon="collection">Коллекции</button><div class="grow"></div>
    <div class="drop"><button id="sort" title="Сортировка" class="plain" data-icon="sort"><span id="sortText">Недавно играли</span><span data-icon="down"></span></button>
@@ -41,7 +41,7 @@
    <div id="batchMenu" class="menu" hidden><button data-mode="mp3">Только MP3</button><button data-mode="bg">Только фоны</button><button data-mode="both">MP3 и фоны</button></div></div>
   </div>
   <div id="scroll" tabindex="0" role="listbox" aria-label="Треки"><div id="list"></div></div>
-  <div class="empty" id="empty" hidden><span data-icon="search"></span><strong></strong><p></p></div>
+  <div class="empty" id="empty" hidden><span data-icon="search"></span><strong></strong><p></p><button class="plain" id="searchAll" hidden>Искать во всей медиатеке</button></div>
  </section>
  <section id="right">
   <div id="haze"><div class="bloom"></div><div class="bloom"></div></div>
@@ -52,12 +52,12 @@
     <div id="noBg"><span data-icon="disc"></span><span>Нет фона</span></div>
     <img id="image" crossorigin="anonymous" alt="Фон карты" draggable="false">
     <button id="expand" class="glass icon" title="Развернуть фон" data-icon="expand"></button>
-    <div class="glass" id="dimensions"></div>
+    <button class="glass" id="dimensions" title="Перетащи фон, чтобы сдвинуть кадр"></button>
     <div class="glass row" id="variants" hidden><button class="icon" data-icon="left" id="prevImage" title="Предыдущий фон"></button><span id="number"></span><button class="icon" data-icon="right" id="nextImage" title="Следующий фон"></button></div>
    </div>
    <div id="description">
-    <div class="row"><h2 class="grow el" id="title"></h2><button id="songMenu" class="icon" data-icon="dots" title="В очередь или плейлист"></button><button class="icon heart" id="like" data-icon="heart" title="В избранное"></button></div>
-    <div id="artist" class="el"></div>
+    <div class="row"><h2 class="grow el" id="title" role="button" tabindex="0"></h2><button id="songMenu" class="icon" data-icon="dots" title="Меню трека"></button><button class="icon heart" id="like" data-icon="heart" title="В избранное"></button></div>
+    <div id="artist" role="button" tabindex="0" class="el"></div>
     <div class="row" id="tags"><span class="tag" id="format"></span><span id="bpm"></span><span class="el" id="mapper"></span></div>
    </div>
    <aside id="following"><div class="row"><strong class="grow">Дальше</strong><button id="allQueue" class="plain">Вся очередь <span data-icon="right"></span></button></div><div id="coming"></div></aside>
@@ -96,9 +96,20 @@
  <div class="search row"><span data-icon="search"></span><input id="findGameList" aria-label="Найти коллекцию" placeholder="Найти коллекцию" autocomplete="off"></div>
  <div id="gameResults" class="flow"></div>
 </dialog>
-<div id="loader">
- <div class="pulse"><i></i><i></i><i></i><i></i><i></i></div><h2 id="loadTitle">Собираю медиатеку</h2><p id="loadText">Ищу треки и коллекции…</p>
- <div class="meter"><div id="progress"></div></div><div class="row" id="recover" hidden><button id="retry" class="plain" data-icon="refresh">Обновить</button><button id="choose" class="mini" data-icon="folder">Выбрать папку osu!</button></div>
+<div id="loader" class="opening scanning" role="status">
+ <div class="introScene" aria-hidden="true">
+  <div class="sky"></div><div class="ribbons"></div>
+  <div class="seal"><div class="orbit"><i></i></div>
+   <svg class="signature" viewBox="0 0 202 108" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round">
+    <path pathLength="1" d="M66 62a27 27 0 1 1-54 0 27 27 0 0 1 54 0V89"/>
+    <path pathLength="1" d="M118 35a27 27 0 1 1 0 54 27 27 0 0 1 0-54"/>
+    <path pathLength="1" d="M171 45V89"/>
+    <path class="spark" fill="var(--pink)" stroke="none" d="M171 0Q174 14 188 17Q174 20 171 34Q168 20 154 17Q168 14 171 0"/>
+   </svg>
+  </div>
+ </div>
+ <div class="loadInfo"><h2 id="loadTitle">Собираю медиатеку</h2><div class="meter"><div id="progress"></div></div><p id="loadText">Ищу треки и коллекции…</p></div>
+ <div class="row" id="recover" hidden><button id="retry" class="plain" data-icon="refresh">Обновить</button><button id="choose" class="mini" data-icon="folder">Выбрать папку osu!</button></div>
 </div>
 <dialog id="downloads"><div class="row bar"><h2 class="grow el">Скачать</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div id="exportTrack" class="row"></div>
    <div id="exportSound">
@@ -121,15 +132,33 @@
     <div class="row secondary"><button id="saveBg" data-icon="image">Скачать фон</button><button id="banner" data-icon="crop">Сделать баннер</button></div>
    </div>
 <p>Стрелка рядом с кнопкой MP3 открывает выбор обложки.</p></dialog>
-<dialog id="themes"><div class="row bar"><h2 class="grow el">Оформление</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div id="swatches"></div>
+<dialog id="themes"><div class="row bar"><h2 class="grow el">Оформление</h2><button id="launchOpen" class="plain" data-icon="play">Заставка</button><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div id="swatches"></div>
 <h3>Обложка</h3><div id="shapes" class="row choices"><button data-shape="wide">Панорама</button><button data-shape="album">Квадрат</button><button data-shape="fit">Целиком</button><button data-shape="vinyl">Винил</button></div>
 <label class="setting">Подсветка в цвет обложки<input id="ambient" type="checkbox"></label>
 <label class="setting">Анимация спектра<input id="spectrumToggle" type="checkbox"></label>
 <label class="setting">Звуковая волна в медиатеке<input id="libraryWave" type="checkbox"></label>
 <canvas id="sample" width="32" height="24" hidden></canvas></dialog>
+<dialog id="launchSettings">
+ <div class="row bar"><h2 class="grow el">Заставка</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
+ <button id="introSample" class="opening" title="Посмотреть на весь экран"><span data-icon="expand"></span></button>
+ <div class="row choices" id="introChoices"><button id="introBrand">aoi</button><button id="introCover">Фон трека</button><button id="introFile">Свой файл</button><button id="introOff">Выкл.</button></div>
+ <input type="file" id="introInput" hidden accept="image/jpeg,image/png,image/webp"><p id="introNote" role="status"></p>
+</dialog>
+<dialog id="introPreview" class="opening"><button class="icon exit" data-icon="close" title="Закрыть"></button></dialog>
 <dialog id="timer"><div class="row bar"><h2 class="grow el">Таймер сна</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div class="choices row" id="delays"><button data-delay="15">15 мин</button><button data-delay="30">30 мин</button><button data-delay="60">1 час</button><button data-delay="end">До конца трека</button></div><div class="row"><p class="grow" id="remaining"></p><button class="plain" id="noTimer">Отключить</button></div></dialog>
-<dialog id="lineup"><div class="row bar"><h2 class="grow el">Очередь</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div id="queueNow"></div><div class="row subhead"><h3 class="grow" id="upcoming">Дальше</h3><button class="plain" id="clearQueue">Очистить</button></div><div id="queueRows" class="flow" tabindex="0"><div id="queueList" role="list"></div></div></dialog>
-<dialog id="shelves"><div class="row bar"><h2 class="grow el"><span id="shelfTitle">Плейлисты</span></h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><button id="shelfWrapped" class="row recapLink" data-icon="wave"><strong>aoi Wrapped</strong><span class="grow el">Моя статистика</span><span data-icon="right"></span></button><div id="shelfRows" class="flow"></div><form id="createList" class="row field"><input required type="text" maxlength="70" id="listName" placeholder="Название плейлиста" autocomplete="off"><button type="submit" class="mini" data-icon="plus">Создать</button></form></dialog>
+<dialog id="lineup">
+ <div class="row bar"><h2 class="grow el">Очередь</h2><button class="plain" id="saveQueue" data-icon="list">В плейлист</button><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
+ <div id="queueNow"></div>
+ <div class="row subhead"><h3 class="grow el" id="upcoming">Дальше</h3><button class="plain" id="undoQueue" data-icon="undo" hidden>Вернуть</button><button class="plain" id="clearQueue">Очистить</button></div>
+ <div id="queueRows" class="flow" tabindex="0"><div id="queueList" role="list"></div></div><p id="noQueue" hidden>Очередь пуста. Добавь треки из медиатеки.</p>
+</dialog>
+<dialog id="shelves">
+ <div class="row bar"><h2 class="grow el" id="shelfTitle">Плейлисты</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
+ <div id="shelfShortcuts" class="row"><button id="shelfHistory" class="row" data-icon="history">История</button><button id="shelfWrapped" class="row" data-icon="wave">aoi Wrapped</button></div>
+ <div id="findShelf" class="search row" hidden><span data-icon="search"></span><input id="shelfQuery" type="search" aria-label="Найти плейлист" placeholder="Найти плейлист" spellcheck="false" autocomplete="off"></div>
+ <div id="shelfRows" class="flow"></div>
+ <form id="createList" class="row field"><input required type="text" maxlength="70" id="listName" placeholder="Название плейлиста" aria-label="Название плейлиста" autocomplete="off"><button class="mini" type="submit" data-icon="plus">Создать</button></form>
+</dialog>
 <dialog id="changeList"><div class="row bar"><h2 class="grow el">Изменить плейлист</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><form class="row field" id="editList"><input type="text" required id="newName" maxlength="70"><button class="mini" type="submit">Сохранить</button></form><button id="deleteList" class="plain">Удалить плейлист</button><p>Файлы и карты останутся в osu!</p></dialog>
 <dialog id="effects"><div class="row bar"><h2 class="grow el">Звук</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div class="choices row" id="fxTabs"><button id="fxTab">Эффекты</button><button id="eqTab">Эквалайзер</button></div>
 <section id="rack">
@@ -148,7 +177,7 @@
 <div class="row"><p class="grow">Двойной клик по ползунку сбросит значение</p><button id="saveEq" class="plain">Сохранить свой</button></div></section>
 <label class="setting" id="soundMemory"><span>Свой звук для этого трека<small class="el" id="memoryTitle"></small></span><input type="checkbox" id="trackOnly"></label>
 <div class="row fxFoot"><label class="setting"><input type="checkbox" id="process">Обработка</label><div class="grow"></div><button class="plain" id="neutral">Сбросить всё</button><button class="mini" id="doneFx">Готово</button></div></dialog>
-<div class="menu" id="context" hidden><button data-act="next" data-icon="next">Включить следующим</button><button data-act="queue" data-icon="queue">Добавить в очередь</button><button data-act="list" data-icon="plus">В плейлист</button><button data-act="remove" data-icon="close">Убрать из плейлиста</button><button data-act="search" data-icon="search">Треки исполнителя</button><button data-act="card" data-icon="share">Карточка трека</button><button data-act="save" data-icon="download">Скачать</button></div>
+<div class="menu" id="context" hidden><button data-act="next" data-icon="next">Включить следующим</button><button data-act="queue" data-icon="queue">Добавить в очередь</button><button data-act="list" data-icon="plus">В плейлист</button><button data-act="remove" data-icon="close">Убрать из плейлиста</button><button data-act="search" data-icon="search">Треки исполнителя</button><button data-act="map" data-icon="external">Открыть карту на osu!</button><button data-act="card" data-icon="share">Карточка трека</button><button data-act="save" data-icon="download">Скачать</button></div>
 <dialog id="cloud">
  <div class="row bar"><h2 class="grow">Профиль osu!</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
  <div id="signedOut">
@@ -186,7 +215,6 @@
    <label class="row" for="crossfade"><span class="grow">Кроссфейд</span><output id="fadeLabel" for="crossfade"></output></label>
    <input type="range" min="0" max="12" step="1" value="0" id="crossfade">
   </div>
-  <button id="soundWrapped" class="row recapLink" data-icon="wave"><strong>aoi Wrapped</strong><span class="grow el">Моя статистика</span><span data-icon="right"></span></button>
  </section>
  <section id="discordPage" hidden>
   <label class="setting">Discord Rich Presence<input type="checkbox" id="discordOn"></label>
@@ -200,12 +228,12 @@
  <p>Музыка, исходные фоны и баннеры попадут в отдельные подпапки. При совпадении имён добавится номер.</p>
  <h3>Обложка в MP3</h3><div class="row choices" id="coverChoices"><button data-cover="square">Квадрат</button><button data-cover="full">Весь фон</button><button data-cover="none">Без обложки</button></div>
  <p>Для обложки берётся выбранный фон карты. MP3 сохраняются без перекодирования, OGG конвертируются в MP3.</p>
- <h3>Папка osu!</h3>
+ <div class="row"><h3 class="grow">Папка osu!</h3><button class="plain" id="refresh" data-icon="refresh" title="Обновить библиотеку (F5)">Обновить</button></div>
 <label class="setting">Обновлять треки и коллекции автоматически<input type="checkbox" id="watch"></label>
  <div class="path row"><span class="grow" id="source"></span><button class="plain" id="changeSource">Изменить</button></div>
  <div class="row"><p id="sourceInfo" class="grow"></p><button id="auto" class="plain">Выбрать другую</button></div>
  </section>
- <div class="footnote row"><span id="appVersion">aoi 3.5.0</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
+ <div class="footnote row"><span id="appVersion">aoi 4.0.0</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
 </dialog>
 <dialog id="wrapped" aria-labelledby="wrappedHeading">
  <div class="row bar"><h2 class="grow" id="wrappedHeading">aoi Wrapped</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
@@ -229,8 +257,8 @@
  <p id="updateError" role="status" hidden></p>
 </dialog>
 <dialog id="immersion" aria-labelledby="cinemaTitle">
- <div id="cinemaArt"></div>
- <div class="row cinemaTop"><strong>aoi</strong><span class="grow"></span><button class="icon" id="cinemaShare" data-icon="share" title="Карточка трека"></button><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
+ <div id="turntable"><div id="cinemaDisc" aria-hidden="true"><canvas id="cinemaLabel" width="256" height="256"></canvas></div><div id="cinemaArt"></div></div>
+ <div class="row cinemaTop"><strong>aoi</strong><span class="grow"></span><button class="icon" id="cinemaMode" data-icon="disc" title="Виниловая сцена" aria-pressed="false"></button><button class="icon" id="cinemaShare" data-icon="share" title="Карточка трека"></button><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
  <div class="cinemaBottom">
   <div class="row cinemaInfo">
    <div class="grow"><h2 id="cinemaTitle"></h2><p id="cinemaArtist" class="el"></p></div>
@@ -257,6 +285,6 @@
  <div class="row"><div class="grow"><strong id="sizeLabel"></strong><p>Перетаскивай изображение внутри рамки</p></div><button class="mini" id="saveBanner" data-icon="download">Скачать JPG</button></div>
 </dialog>
 <div id="task" class="pop" hidden><div class="grow"><strong id="job"></strong><div class="meter"><div id="jobProgress"></div></div></div><button class="plain" id="cancel">Отменить</button></div>
-<div id="toast" class="pop" hidden role="status"><span id="notice"></span><div class="grow" id="feedback"></div><button class="plain" id="reveal">Мои файлы</button><button class="icon" id="dismiss" data-icon="close" title="Закрыть"></button></div>
+<div id="toast" class="pop" hidden role="status"><span id="notice"></span><div class="grow" id="feedback"></div><button class="plain" id="undoLibrary" data-icon="undo" hidden>Вернуть</button><button class="plain" id="reveal">Мои файлы</button><button class="icon" id="dismiss" data-icon="close" title="Закрыть"></button></div>
 <audio id="audio" preload="metadata" crossorigin="anonymous"></audio>
 </body></html>

@@ -1,6 +1,9 @@
 'use strict';
 const $=id=>document.getElementById(id), $$=sel=>[...document.querySelectorAll(sel)];
 const paths={
+ grip:'M8 5h.2M16 5h.2M8 12h.2M16 12h.2M8 19h.2M16 19h.2',
+ undo:'M9 5l-6 6 6 6M3 11h11a6 6 0 016 6v2',
+ external:'M14 4h6v6M20 4L9 15M10 5H5a1 1 0 00-1 1v13a1 1 0 001 1h13a1 1 0 001-1v-5',
  focus:'M4 10V5a1 1 0 0 1 1-1h5M14 4h5a1 1 0 0 1 1 1v5M20 14v5a1 1 0 0 1-1 1h-5M10 20H5a1 1 0 0 1-1-1v-5',
  share:'M12 15V3m-4 4 4-4 4 4M6 10H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1',
  user:'M20 21v-2a6 6 0 00-6-6h-4a6 6 0 00-6 6v2 M16 7a4 4 0 11-8 0 4 4 0 118 0',
@@ -46,7 +49,7 @@ const ico=name=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path '+(
 $$('[data-icon]').forEach(n=>n.insertAdjacentHTML('afterbegin',ico(n.dataset.icon)));
 const post=(type,data={})=>window.__TAURI__.core.invoke('message',{msg:{type,language,...data}}).catch(e=>notify(String(e),true));
 const on=(id,fn)=>$(id).onclick=fn;
-const perUser=new Set(['favs','books','theme','shape','syncState','recent','art','pos']);
+const perUser=new Set(['favs','books','theme','shape','syncState','recent','art','pos','framing']);
 const storageKey=k=>perUser.has(k)&&localStorage.aoiActive?'user.'+localStorage.aoiActive+'.'+k:k;
 const store=new Proxy({},{
  get:(_,k)=>localStorage[storageKey(k)],
@@ -59,15 +62,16 @@ const sourceUrl=(deck,t)=>'http://beats.localhost/audio/'+version+'/'+t.id+(deck
 function onMedia(name,handler){
  for(const deck of decks)deck.addEventListener(name,event=>{if(deck===player)handler(event)})
 }
-let image=$('image'),artRevision=0;
+let image=$('image'),artRevision=0,artFadeUntil=0;
 const fmt=n=>n.toLocaleString(uiLocale()), clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const el=(tag,c,txt)=>{const a=document.createElement(tag);a.className=c;if(txt!=null)a.textContent=txt;return a};
 const setText=(id,text)=>{$(id).textContent=text;$(id).title=text};
 const norm=s=>s.normalize('NFKD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/ё/g,'е');
 let rows=[],shown=[],current,version=0,root='',onlyFav=false,multi=false,selected=new Set(),artIndex=new Map(),saving=false,loading=true;
 let fav=new Set(JSON.parse(store.favs||'[]')),sort=store.sort||'played',cover=store.cover||'square';
-let toastTimer;
+let toastTimer,searchCursor=-1;
 function notify(msg,error=false,show=false){
+ $('undoLibrary').hidden=true;$('undoLibrary').onclick=null;
  const toast=$('toast'),parent=document.querySelector('dialog[open]')||document.body;
  parent.append(toast);$('feedback').textContent=localError(msg);$('reveal').hidden=!show;
  $('notice').innerHTML=ico(error?'alert':'check');$('notice').className=error?'bad':'';
@@ -100,16 +104,20 @@ function sortRows(keepScroll=false){
 }
 $$('[data-sort]').forEach(b=>b.onclick=()=>{sort=store.sort=b.dataset.sort;sortRows()});
 function filter(keepScroll=false) {
- const words=norm($('query').value.trim().replace(/https?:\/\/osu\.ppy\.sh\/(?:beatmapsets|beatmaps|s|b)\/(\d+).*/i,'$1')).split(/\s+/);
- shown=scopeRows().filter(t=>(!onlyFav||fav.has(t.key))&&words.every(w=>t.search.includes(w)));
+ const query=$('query').value.trim(),pool=scopeRows();
+ shown=librarySearch.run(onlyFav?pool.filter(t=>fav.has(t.key)):pool,query);
+ searchCursor=query&&shown.length?0:-1;
+ $('query').setAttribute('aria-expanded',String(!!shown.length));
+ $('searchAll').hidden=!!shown.length||!query||!(scope||onlyFav);
  $('total').textContent=fmt(shown.length);
  $('empty').hidden=!!shown.length;scrollEl.hidden=!shown.length;
- const noFav=onlyFav&& !words[0];
+ const noFav=onlyFav&&!query;
  $('empty').querySelector('strong').textContent=noFav?tr('Здесь будет избранное'):tr('Ничего не нашлось');
  $('empty').querySelector('p').textContent=noFav?tr('Нажми на сердечко рядом с треком, чтобы добавить его сюда.'):tr('Попробуй другое название или ID карты.');
  if(!keepScroll)scrollEl.scrollTop=0;
- render(true);selection();
+ render(true);selection();paintCursor();
 }
+on('searchAll',()=>{$('all').click();$('query').focus()});
 on('clear',()=>{$('query').value='';$('query').oninput();$('query').focus()});
 $('query').oninput=()=>{$('clear').hidden=!$('query').value;filter()};
 for(const id of ['all','faves'])on(id,()=>{
@@ -225,6 +233,8 @@ function bindTrack(row,t,i){
   ui.overlay.hidden=!t.hasAudio
  }
  if(!thumbIdle)attachThumb(row);
+ row.id='result-'+i;row.classList.toggle('pointed',i===searchCursor);
+ bindHandle(row,t,i);
  row.style.top=i*rh+'px';row.classList.toggle('current',active);
  row.setAttribute('aria-selected',active);row.setAttribute('aria-posinset',i+1);row.setAttribute('aria-setsize',shown.length);
  ui.check.hidden=!multi;ui.check.classList.toggle('checked',selected.has(t));
@@ -307,12 +317,13 @@ function pick(t,autoplay=false,why='direct',handoff=null){
  if(t)prepareQueue(t,why);
  const now=performance.now(),rapid=!handoff&&now-lastPick<360;
  lastPick=now;
+ artFadeUntil=handoff?now+Math.min(3000,handoff.length*1000):0;
  stop(handoff);current=t;resetLoop();
  $('panel').hidden=!t;$('waiting').hidden=!!t;
  if(!t)return;
  const n=token;
  if(!rapid)motion($('description'),[{opacity:.4,translate:'0 4px'},{opacity:1,translate:'0 0'}],275);
- setText('title',t.title);setText('artist',t.artist);
+ setText('title',t.title);setText('artist',t.artist);trackLinks(t);
  $('title').classList.toggle('long',t.title.length>22);paintPlayStatus();
  $('format').textContent=t.hasAudio?t.format:tr('Только фон');
  $('bpm').textContent=t.bpm>0?t.bpm+' BPM':'';$('bpm').hidden=t.bpm<=0;
@@ -385,7 +396,7 @@ async function showArt(){
  old.removeAttribute('id');old.className='leaving';old.setAttribute('aria-hidden','true');
  image=incoming;image.id='image';old.after(image);
  $('expand').hidden=$('dimensions').hidden=false;
- $('dimensions').textContent=image.naturalWidth+' × '+image.naturalHeight+'  ·  '+art.ext.toUpperCase();
+ frameArt(t,p,art.ext);
  revealArt(old,image);artReady(blob,rev);window.dispatchEvent(new Event('aoi-art'))
 }
 function cycle(dir){artIndex.set(current.id,((artIndex.get(current.id)||0)+dir+current.pics.length)%current.pics.length);rememberArt();showArt();render(true)}
@@ -436,6 +447,7 @@ function volume(){
 $('volume').oninput=volume;
 on('mute',()=>{$('volume').value=player.volume?0:store.unmute||35;volume()});volume();
 document.addEventListener('keydown',e=>{
+ if(e.defaultPrevented)return;
  if(e.key==='Escape')hideMenus();
  if(document.querySelector('dialog[open]')){
   if(($('effects').open||$('downloads').open||$('editor').open||$('lineup').open)&&e.code==='Space'&&!e.target.matches('input,textarea,select,button')){e.preventDefault();if(!e.repeat)toggle()}
@@ -444,12 +456,9 @@ document.addEventListener('keydown',e=>{
  if(e.key==='F5'){e.preventDefault();if(!loading&&!saving)post('load');return}
  if(loading)return;
  if(e.ctrlKey&&e.code==='KeyM'){e.preventDefault();post('mini');return}
+ if(e.ctrlKey&&e.code==='KeyL'){e.preventDefault();locateCurrent();return}
  if(e.ctrlKey&&e.code==='KeyK'){e.preventDefault();setStage(false);$('query').focus();$('query').select();return}
- if(e.target===$('query')){
-  if(e.key==='Escape')$('clear').click();
-  if(e.key==='Enter'&&shown.length){pick(shown[0],true);$('query').blur()}
-  return
- }
+ if(e.target===$('query')){searchKey(e);return}
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle()}
  if(e.code==='KeyM'&&!e.ctrlKey&&!e.altKey&&!e.repeat)$('mute').click();
  if(['Equal','Minus','NumpadAdd','NumpadSubtract'].includes(e.code)){
@@ -531,7 +540,7 @@ on('mp3',()=>{if(download)save('mp3',[download.track],null,download)});
 on('saveBg',()=>{if(download)save('bg',[download.track],null,download)});
 $$('[data-mode]').forEach(n=>n.onclick=()=>save(n.dataset.mode,[...selected]));
 function failed(msg){
- $('refresh').classList.remove('spinning');loading=false;$('status').classList.remove('connected');$('loader').hidden=false;
+ $('refresh').classList.remove('spinning');loading=false;$('status').classList.remove('connected');opening.error();
  $('loadTitle').textContent=tr('Медиатека недоступна');$('loadText').textContent=localError(msg);
  $('recover').hidden=false;
  $('progress').parentElement.hidden=true
@@ -551,10 +560,10 @@ const connected=window.__TAURI__.event.listen('reply',async e=>{
    if(current&&!loading)saveSession();
    loading=true;hideMenus();$('prefs').close();$('connect').close();$('toast').hidden=true;
    $('loadTitle').textContent=tr('Собираю медиатеку');$('loadText').textContent=tr('Ищу треки и коллекции…');
-   $('refresh').classList.add('spinning');$('progress').style.width='6%';$('progress').parentElement.hidden=false;
+   $('refresh').classList.add('spinning');opening.start();
    $('recover').hidden=true;$('loader').hidden=false;break;
   case 'progress':
-   $('progress').style.width=100*m.current/m.total+'%';$('loadText').textContent=fmt(m.current)+tr(' из ')+fmt(m.total)+tr(' папок и наборов');break;
+   opening.update(m.current,m.total);break;
   case 'loaded':
    try {
     version=m.version;
@@ -563,11 +572,11 @@ const connected=window.__TAURI__.event.listen('reply',async e=>{
     const keep=root===db.root?current?.key:null;
     if(current)savePosition();
     if(!keep){$('query').value='';$('clear').hidden=true}
-    gameKind=db.kind;root=db.root;rows=db.tracks;selected.clear();artIndex.clear();multi=false;initLibrary(db);
-    for(const t of rows)t.search=norm([t.title,t.artist,t.mapper,t.setId>0?t.setId:'',t.alt].join(' '));
+    gameKind=db.kind;root=db.root;rows=db.tracks;selected.clear();artIndex.clear();multi=false;rows.forEach(librarySearch.index);initLibrary(db);
+
     sourceSummary(db.sets);
     $('status').classList.add('connected');
-    $('refresh').classList.remove('spinning');$('loader').hidden=true;loading=false;document.body.classList.remove('boot');sortRows();restorePlayer(keep);setStage(Boolean(keep&&document.body.classList.contains('stage')));
+    $('refresh').classList.remove('spinning');opening.finish();loading=false;document.body.classList.remove('boot');sortRows();restorePlayer(keep);setStage(Boolean(keep&&document.body.classList.contains('stage')));
     window.dispatchEvent(new Event('aoi-ready'));
     if(m.note)notify(m.note,true);
     else if(version>1||justSelected)notify(tr('Загружено · ')+fmt(rows.filter(t=>t.hasAudio).length)+' '+countName(rows.filter(t=>t.hasAudio).length,[tr('трек'),tr('трека'),tr('треков')])+' · '+fmt(sets.length)+' '+countName(sets.length,[tr('коллекция'),tr('коллекции'),tr('коллекций')]));

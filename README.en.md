@@ -28,7 +28,13 @@
 
 ## From beatmap art to vinyl
 
+**aoi 4.0** can open with your favorite beatmap background. Choose **Appearance → Intro → Track art** or pick an image from your computer. Watch the scan progress as your library loads. Click the preview to see the intro in full.
+
+![The rose intro with library scan progress](docs/images/intro-en.png)
+
 Click the icon next to **aoi**. Choose **Wide** to blend the artwork into the player, **Fit** to keep the whole picture, or **Square** for a centered crop. **Vinyl** puts the artwork on both the jacket and the record label.
+
+Drag the cover to adjust the crop. The player remembers it for that background. Press <kbd>F11</kbd> and click the record in the top right to switch to the vinyl stage.
 
 ![The player in Iris with vinyl artwork, the upcoming queue and a waveform](docs/images/player-en.png)
 
@@ -39,6 +45,8 @@ Click the icon next to **aoi**. Choose **Wide** to blend the artwork into the pl
 
 ## While the music plays
 
+- **Queue a song from search.** Paste a beatmap link, choose a result with the arrow keys and press <kbd>Shift</kbd> + <kbd>Enter</kbd> to play it next. Use <kbd>Ctrl</kbd> + <kbd>L</kbd> to find the current track again.
+- **Save your queue** as a playlist. Drag tracks by the handle on the left. If you clear the queue by accident, click **Undo**.
 - **Fine-tune playback** in **Settings → Sound**. Choose smart shuffle, volume normalization, silence trimming and up to 12 seconds of crossfade.
 - **Find aoi Wrapped** in Playlists. View listening time for the last week, 30 days, this year or all time. Save a PNG of your top songs or artists. Stats stay on your device.
 

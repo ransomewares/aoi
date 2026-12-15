@@ -146,7 +146,7 @@
  }
  for(const b of $$('[data-period]'))b.onclick=()=>{period=b.dataset.period;refresh()};
  for(const b of $$('[data-rank]'))b.onclick=()=>{rank=b.dataset.rank;draw()};
- for(const id of ['shelfWrapped','soundWrapped'])on(id,()=>{dialog.showModal();refresh()});
+ on('shelfWrapped',()=>{dialog.showModal();refresh()});
  on('saveWrapped',()=>save(false));on('copyWrapped',()=>save(true));
  dialog.addEventListener('close',()=>{revision++;stats=art=null;poster.width=poster.height=1});
 })();

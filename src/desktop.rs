@@ -228,6 +228,20 @@ fn open_browser(url: &str) -> Result<()> {
     Ok(())
 }
 
+#[tauri::command]
+pub async fn open_beatmap(id: u32) -> std::result::Result<(), String> {
+    if id == 0 {
+        return Err("Invalid beatmap set".into());
+    }
+    if cfg!(feature = "qa") {
+        return Ok(());
+    }
+    let url = format!("https://osu.ppy.sh/beatmapsets/{id}");
+    tauri::async_runtime::spawn_blocking(move || open_browser(&url).map_err(|e| e.to_string()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 // Only these two official destinations are available to the update prompt.
 #[tauri::command]
 pub async fn open_update(download: bool) -> std::result::Result<(), String> {

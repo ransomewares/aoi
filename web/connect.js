@@ -166,7 +166,7 @@ async function applyChanges(nextVersion){
   const oldCount=rows.length,isFav=onlyFav;
   version=nextVersion;rows=db.tracks;
   for(const t of rows){
-   t.search=norm([t.title,t.artist,t.mapper,t.setId>0?t.setId:'',t.alt].join(' '));
+   librarySearch.index(t);
    t.duration=old.get(t.key)?.duration
   }
   artIndex.clear();initLibrary(db);
