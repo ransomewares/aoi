@@ -12,10 +12,28 @@
 
 <!-- Следующую правку опиши здесь. Для релиза перенеси готовые пункты в раздел с номером версии. -->
 
+## 3.4.0 · Звук на экспорт
+
+*15 декабря 2026*
+
+Хочешь сохранить любимую карту в Nightcore? Открой **Скачать → С эффектами** и выбери пресет. Музыка в плеере продолжит играть с прежними настройками.
+
 ### Добавлено
 
 - **Скачать → С эффектами** сохраняет отдельный MP3 со скоростью, тоном, эквалайзером и пространственными эффектами выбранной песни. Для копии можно выбрать 128, 192, 256 или 320 кбит/с.
 - В окне скачивания видны настройки выбранного трека и расчётная длина копии. Во время обработки видно, сколько уже готово. Отменить сохранение можно прямо в плеере.
+- **Мой звук** берёт настройки выбранной песни. Ещё можно выбрать один из семи пресетов только для копии, от Slowed + Reverb до Double Time.
+- В названии обработанной копии есть пометка **(aoi FX)**. aoi пересчитывает BPM под новую скорость и сохраняет выбранную обложку. По умолчанию и при групповом скачивании остаётся исходное звучание.
+
+<details>
+<summary><b>English · Export your sound</b></summary>
+
+- Choose **Download → With effects** to save a separate MP3 at 128, 192, 256 or 320 kbps. Playback continues with your current settings.
+- Use **My sound** for the selected song’s speed, pitch, EQ and spatial effects, or pick one of seven presets just for the copy.
+- Preview the estimated duration and size, follow progress and cancel at any time. Processing runs locally.
+- Look for **(aoi FX)** in the file name. The copy includes your cover choice and an adjusted BPM tag. Original audio remains the default for single and batch downloads.
+
+</details>
 
 ## 3.3.0 · Погружение
 
