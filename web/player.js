@@ -3,7 +3,7 @@ const read=(key,d)=>{try{return JSON.parse(store[key])??d}catch{return d}};
 const write=(k,v)=>{try{store[k]=JSON.stringify(v)}catch{notify(tr('Локальное хранилище заполнено.'),true)}};
 let byKey=new Map(),sets=[],scope=null,up=[],before=[],order=[],manual=0,repeat=Number(store.repeat||0),shuffle=read('shuffle',false);
 let books=read('books',[]),sessions=read('recent',[]),covers=read('art',{}),addTargets=[],editing,menuTarget;
-var timeTimer;let startAt=0,persistTimer,sleepAt=0,queueLimit=50,previousRoot;
+var timeTimer;let startAt=0,persistTimer,sleepAt=0,previousRoot;
 const historyList={get name(){return tr('История')},history:true};
 function scheduleTimes(){
  clearTimeout(timeTimer);
@@ -66,6 +66,7 @@ function resumeTrack(){
 setInterval(()=>{if(ready&&!player.paused&&current){write('pos',{key:current.key,time:player.currentTime});mediaPosition()}},2200);
 window.addEventListener('pagehide',saveSession);
 function follow(t){
+ if(focusMode||document.body.classList.contains('compact'))return;
  const i=shown.indexOf(t);if(i<0)return;
  if(i*rh<scrollEl.scrollTop||(i+1)*rh>scrollEl.scrollTop+scrollEl.clientHeight)scrollEl.scrollTop=Math.max(0,i*rh-rh*2)
 }
@@ -92,7 +93,8 @@ function selectedTrack(t,why){
  if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({artist:t.artist,title:t.title,album:gameKind});
  if(why==='resume'&&$('remember').checked){const pos=read('pos',{});if(pos.key===t.key)startAt=pos.time}
  $('queue').title=fmt(up.length)+tr(' в очереди');
- if($('lineup').open)queueDraw();trackInStage()
+ if($('lineup').open)queueDraw();
+ trackInStage()
 }
 function move(step,autoplay=!player.paused||wantPlay,auto=false){
  if(!current||loading||exportView())return;
@@ -162,28 +164,65 @@ function item(t,header=false){
  const label=el('div','grow');label.append(el('strong','el',t.title),el('small','el',t.artist));
  line.append(pic,label);if(header)line.classList.add('nowItem');return line
 }
-function queueDraw(){
- $('queueNow').replaceChildren(item(current,true));$('upcoming').textContent=up.length?tr('Дальше · ')+fmt(up.length):tr('Очередь пуста');
- $('moreQueue').hidden=up.length<=queueLimit;$('clearQueue').hidden=!up.length;
- const pane=$('queueRows');const y=pane.scrollTop;pane.replaceChildren();
+// The absolute scroll extent represents the entire queue. Only the visible controls exist.
+const queuePane=$('queueRows'),queueList=$('queueList'),queueHeight=60;
+const queuedRows=new Map();
+function discardItem(line){
+ if(!line)return;
+ releaseThumb(line.querySelector('img[data-src]'));line.remove()
+}
+function repaintQueue(){
+ if(!$('lineup').open)return;
+ const y=queuePane.scrollTop;
+ const start=Math.max(0,Math.floor(y/queueHeight)-2);
+ const end=Math.min(up.length,Math.ceil((y+queuePane.clientHeight)/queueHeight)+2);
+ for(const [i,line] of queuedRows){
+  if(i>=start&&i<end&&line.song===up[i])continue;
+  discardItem(line);queuedRows.delete(i)
+ }
  function swap(i,j){
   if(j<0||j>=up.length)return;
-  [up[i],up[j]]=[up[j],up[i]];queueDraw()
+  [up[i],up[j]]=[up[j],up[i]];queueChanged()
  }
- up.slice(0,queueLimit).forEach((t,i)=>{
-  const line=item(t);line.querySelector('.grow').onclick=line.querySelector('.miniArt').onclick=()=>{
-   up.splice(i,1);if(i<manual)manual--;pick(t,true,'next');follow(t)
+ for(let i=end-1;i>=start;i--){
+  const existing=queuedRows.get(i);
+  if(existing){existing.lastChild.previousSibling.disabled=i===up.length-1;continue}
+  const t=up[i],line=item(t);line.song=t;line.style.top=(i*queueHeight)+'px';
+  line.setAttribute('role','listitem');line.setAttribute('aria-posinset',i+1);line.setAttribute('aria-setsize',up.length);
+  line.querySelector('.grow').onclick=line.querySelector('.miniArt').onclick=()=>{
+   if(up[i]!==t)return;
+   up.splice(i,1);if(i<manual)manual--;pick(t,true,'next');follow(t);queueDraw()
   };
   const top=control('up',tr('Поднять'),()=>swap(i,i-1)),down=control('down',tr('Опустить'),()=>swap(i,i+1));
   top.disabled=i===0;down.disabled=i===up.length-1;
-  line.append(top,down,control('close',tr('Убрать'),()=>{up.splice(i,1);if(i<manual)manual--;queueDraw()}));
-  pane.append(line)
- });
- pane.scrollTop=y;persistLater();renderFollowing()
+  line.append(top,down,control('close',tr('Убрать'),()=>{
+   if(up[i]!==t)return;
+   up.splice(i,1);if(i<manual)manual--;queueChanged()
+  }));
+  queueList.insertBefore(line,queuedRows.get(i+1)||null);queuedRows.set(i,line)
+ }
 }
-on('queue',()=>{queueLimit=40;queueDraw();$('lineup').showModal();$('queueRows').scrollTop=0});
-on('moreQueue',()=>{queueLimit+=50;queueDraw()});
-on('clearQueue',()=>{up=[];manual=0;queueDraw()});
+function queueChanged(){
+ $('queue').title=fmt(up.length)+tr(' в очереди');
+ $('upcoming').textContent=up.length?tr('Дальше · ')+fmt(up.length):tr('Очередь пуста');
+ $('clearQueue').hidden=!up.length;queueList.style.height=up.length*queueHeight+'px';
+ repaintQueue();persistLater();renderFollowing()
+}
+function queueDraw(){
+ const now=$('queueNow');
+ if(now.firstChild?.song!==current){
+  discardItem(now.firstChild);const line=item(current,true);line.song=current;now.append(line)
+ }
+ queueChanged()
+}
+queuePane.onscroll=repaintQueue;
+new ResizeObserver(repaintQueue).observe(queuePane);
+$('lineup').addEventListener('close',()=>{
+ if($('lineup').open)return;
+ queuedRows.forEach(discardItem);queuedRows.clear();discardItem($('queueNow').firstChild);renderFollowing()
+});
+on('queue',()=>{$('lineup').showModal();queuePane.scrollTop=0;queueDraw()});
+on('clearQueue',()=>{up=[];manual=0;queueChanged()});
 function songMenu(t,e){
  hideMenus();menuTarget=t;
  const m=$('context');m.hidden=false;
@@ -204,7 +243,7 @@ $$('[data-act]').forEach(n=>n.onclick=()=>{
   case 'list':showShelves([t]);break;
   case 'remove':scope.keys=scope.keys.filter(k=>k!==t.key);write('books',books);filter();break;
   case 'search':setStage(false);$('all').click();$('query').value=t.artist;$('query').oninput();break;
-  case 'save':if(t!==current)pick(t);$('saveOpen').click();break
+  case 'save':openDownloads(t);break
  }
 });
 function addTo(b){
@@ -250,7 +289,7 @@ on('deleteList',()=>{
  if($('deleteList').textContent===tr('Удалить плейлист')){$('deleteList').textContent=tr('Подтвердить удаление');return}
  books=books.filter(b=>b!==editing);write('books',books);if(scope===editing)$('all').click();$('changeList').close();showShelves()
 });
-on('saveOpen',()=>{$('exportTrack').replaceChildren(item(current,true));$('downloads').showModal()});
+on('saveOpen',()=>openDownloads(current));
 on('mini',()=>post('mini'));
 function setSleep(val){
  sleepAt=val==='end'?-1:val?Date.now()+val*60000:0;
@@ -329,8 +368,8 @@ for(const k of ['remember','autonext','ambient','spectrumToggle']){
 on('theme',()=>$('themes').showModal());
 onBrand();
 let pendingNext=false;
-function exportView(){return ['editor','downloads','viewer'].some(k=>$(k).open)}
-for(const id of ['editor','downloads','viewer'])$(id).addEventListener('close',()=>{
+function exportView(){return $('viewer').open}
+ $('viewer').addEventListener('close',()=>{
  if(pendingNext&&!exportView()){pendingNext=false;if(player.ended)ended()}
 });
 $('tray').checked=read('tray',false);

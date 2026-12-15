@@ -71,6 +71,41 @@ pub fn round(w: &tauri::Window) {
         }
     }
 }
+pub fn recover_renderer(win: &WebviewWindow) {
+    use std::{
+        cell::Cell,
+        time::{Duration, Instant},
+    };
+    use webview2_com::{
+        Microsoft::Web::WebView2::Win32::COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
+        ProcessFailedEventHandler,
+    };
+    let _ = win.with_webview(move |platform| unsafe {
+        let Ok(core) = platform.controller().CoreWebView2() else {
+            return;
+        };
+        let last = Cell::new(None::<Instant>);
+        let cb = ProcessFailedEventHandler::create(Box::new(move |sender, args| {
+            let (Some(view), Some(args)) = (sender, args) else {
+                return Ok(());
+            };
+            let mut reason = Default::default();
+            args.ProcessFailedKind(&mut reason)?;
+            // A busy renderer or a GPU restart does not warrant interrupting the song.
+            if reason == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
+                && last
+                    .get()
+                    .is_none_or(|t| t.elapsed() > Duration::from_secs(60))
+            {
+                last.set(Some(Instant::now()));
+                view.Reload()?;
+            }
+            Ok(())
+        }));
+        let mut token = 0;
+        let _ = core.add_ProcessFailed(&cb, &mut token);
+    });
+}
 pub fn background(win: &WebviewWindow, hidden: bool) {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,

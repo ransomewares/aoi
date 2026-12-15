@@ -78,15 +78,15 @@ for(const [id,target] of [['sort','options'],['coverMenu','covers'],['downloadMa
 document.addEventListener('click',hideMenus);
 function prefs(){
  $$('[data-cover]').forEach(b=>b.classList.toggle('chosen',cover===b.dataset.cover));
- $('mp3').title=cover==='none'||!current?.pics.length?tr('Без обложки'):cover==='full'?tr('С обложкой из целого фона'):tr('С квадратной обложкой из фона');
+ downloadButtons();
  $$('[data-sort]').forEach(b=>{b.classList.toggle('chosen',sort===b.dataset.sort);if(sort===b.dataset.sort)$('sortText').textContent=b.textContent});
 }
 $$('[data-cover]').forEach(b=>b.onclick=()=>{cover=store.cover=b.dataset.cover;prefs()});
 const collators={};
 function compare(a,b){return (collators[language]??=new Intl.Collator(language,{numeric:true,sensitivity:'base'})).compare(a,b)}
-function sortRows(){
+function sortRows(keepScroll=false){
  const comp=sort==='artist'||sort==='title'?(a,b)=>compare(a[sort],b[sort]):(a,b)=>b[sort]-a[sort]||b.added-a.added;
- rows.sort(comp);prefs();filter();
+ rows.sort(comp);prefs();filter(keepScroll);
 }
 $$('[data-sort]').forEach(b=>b.onclick=()=>{sort=store.sort=b.dataset.sort;sortRows()});
 function filter(keepScroll=false) {
@@ -131,10 +131,10 @@ function selection(){
 function chooseMode(value){multi=value;selected.clear();selection();render(true)}
 on('select',()=>chooseMode(!multi));
 on('checkAll',()=>{let all=shown.every(t=>selected.has(t));shown.forEach(t=>all?selected.delete(t):selected.add(t));selection();render(true)});
-const trackOverlay=active=>active?'<span class="equal"><i></i><i></i><i></i><i></i></span>':ico('play');
+const trackOverlay=ico('play')+'<span class="equal"><i></i><i></i><i></i><i></i></span>';
 // Skip offscreen or discarded nodes before native image decoding begins.
 const pendingThumbs=new Set();
-let thumbsRunning=0,thumbFrame=0,thumbIdle=0,lastScroll=-Infinity;
+let thumbsRunning=0,thumbFrame=0,thumbIdle=0,lastScroll=-Infinity,lastTop=0;
 function pumpThumbnails(){
  thumbFrame=0;
  if(thumbIdle)return;
@@ -144,7 +144,7 @@ function pumpThumbnails(){
   if(!img.isConnected||!img.getClientRects().length)continue;
   observer.unobserve(img);
   thumbsRunning++;
-  const done=()=>{thumbsRunning--;scheduleThumbs()};
+  const done=()=>{img.onload=img.onerror=null;thumbsRunning--;scheduleThumbs()};
   img.onload=done;img.onerror=()=>{done();img.remove()};
   img.src=img.dataset.src
  }
@@ -152,7 +152,7 @@ function pumpThumbnails(){
 function scheduleThumbs(){if(!thumbIdle&&!thumbFrame&&pendingThumbs.size)thumbFrame=requestAnimationFrame(pumpThumbnails)}
 const observer=new IntersectionObserver(entries=>{
  for(const entry of entries){
-  if(entry.isIntersecting)pendingThumbs.add(entry.target);else pendingThumbs.delete(entry.target)
+  if(entry.isIntersecting&&entry.target.isConnected&&!entry.target.hasAttribute('src'))pendingThumbs.add(entry.target);else pendingThumbs.delete(entry.target)
  }
  scheduleThumbs()
 },{rootMargin:'90px'});
@@ -162,62 +162,108 @@ function thumbnail(t,index=0){
  observer.observe(img);
  return img
 }
-function trackRow(t){
- const active=t===current;
- const row=el('div','track'+(active?' current':''));
- row.setAttribute('role','option');row.setAttribute('aria-selected',active);
- row.title=t.artist+' — '+t.title+' · '+t.mapper+(t.variant?' · '+t.variant:'')+(t.setId>0?' · #'+t.setId:'');
- if(multi){
-  const check=el('button','check'+(selected.has(t)?' checked':''));check.title=tr('Выбрать');
-  if(selected.has(t))check.innerHTML=ico('check');row.append(check);
- }
- const thumb=el('div','thumb');thumb.innerHTML=ico('disc');
- if(t.pics.length||t.scanArt){
-  thumb.append(thumbnail(t,artIndex.get(t.id)||0));
- }
- if(t.hasAudio){
-  const btn=el('button','overlay');btn.title=tr('Слушать / пауза');
-  btn.innerHTML=trackOverlay(active);
-  btn.onclick=e=>{e.stopPropagation();active?toggle():pick(t,true)};thumb.append(btn)
- }
- const detail=el('div','grow');
- detail.append(el('strong','el',t.title),el('small','el',t.artist));
- if(t.variant)detail.lastChild.append(el('span','sub','  ·  '+t.variant));
- const time=el('time','',!t.hasAudio?tr('Фон'):t.duration?clock(t.duration):t.seconds?'≈ '+clock(t.seconds):'—');
- time.title=t.duration?tr('Длительность трека'):tr('Примерная длина карты');
- const heart=el('button','icon heart'+(fav.has(t.key)?' liked':''));heart.innerHTML=ico('heart');heart.title=fav.has(t.key)?tr('Убрать из избранного'):tr('В избранное');
- heart.onclick=e=>{e.stopPropagation();like(t)};
- const more=el('button','icon more');more.innerHTML=ico('dots');more.title=tr('Меню трека');
- more.onclick=e=>{e.stopPropagation();songMenu(t,e)};row.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();songMenu(t,e)};
- row.append(thumb,detail,time,heart,more);
- row.onclick=()=>{if(multi){selected.has(t)?selected.delete(t):selected.add(t);selection();render(true)}else if(t!==current)pick(t,true);else toggle()};
- row.ondblclick=()=>{if(!multi&&t.hasAudio&&player.paused)playNow()};
- return row;
-}
-const visible=new Map();
+// One row owns one set of event handlers. Rebinding changes only the track and its data.
+const freeRows=[],visible=new Map();
 let rh=76;
+function releaseThumb(img){
+ if(!img)return;
+ observer.unobserve(img);pendingThumbs.delete(img);img.remove()
+}
+function trackRow(){
+ const row=el('div','track');
+ row.setAttribute('role','option');
+ const check=el('button','check');check.innerHTML=ico('check');
+ const thumb=el('div','thumb');thumb.innerHTML=ico('disc');
+ const overlay=el('button','overlay');overlay.innerHTML=trackOverlay;
+ thumb.append(overlay);
+ const detail=el('div','grow'),title=el('strong','el'),artist=el('small','el');
+ const artistText=document.createTextNode(''),variant=el('span','sub');
+ artist.append(artistText,variant);detail.append(title,artist);
+ const time=el('time',''),heart=el('button','icon heart'),more=el('button','icon more');
+ heart.innerHTML=ico('heart');more.innerHTML=ico('dots');
+ row.append(check,thumb,detail,time,heart,more);
+ row.ui={check,thumb,overlay,title,artistText,variant,time,heart,more};
+ overlay.onclick=e=>{
+  e.stopPropagation();
+  if(row.song===current)toggle();else pick(row.song,true)
+ };
+ heart.onclick=e=>{e.stopPropagation();like(row.song)};
+ more.onclick=e=>{e.stopPropagation();songMenu(row.song,e)};
+ row.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();songMenu(row.song,e)};
+ row.onclick=()=>{
+  const t=row.song;
+  if(multi){
+   if(selected.has(t))selected.delete(t);else selected.add(t);
+   check.classList.toggle('checked',selected.has(t));selection()
+  }else if(t!==current)pick(t,true);else toggle()
+ };
+ row.ondblclick=()=>{if(!multi&&row.song===current&&row.song.hasAudio&&player.paused&&!wantPlay)playNow()};
+ return row
+}
+function bindTrack(row,t,i){
+ const ui=row.ui,active=t===current,liked=fav.has(t.key);
+ const index=artIndex.get(t.id)||0;
+ if(row.song!==t||ui.version!==version||ui.index!==index){
+  releaseThumb(ui.img);ui.img=null;
+  ui.index=index;ui.version=version;
+ }
+ if(row.song!==t){
+  row.song=t;
+  row.title=t.artist+' — '+t.title+' · '+t.mapper+(t.variant?' · '+t.variant:'')+(t.setId>0?' · #'+t.setId:'');
+  ui.title.textContent=t.title;ui.artistText.data=t.artist;
+  ui.variant.textContent=t.variant?'  ·  '+t.variant:'';
+  ui.overlay.hidden=!t.hasAudio
+ }
+ if(!thumbIdle)attachThumb(row);
+ row.style.top=i*rh+'px';row.classList.toggle('current',active);
+ row.setAttribute('aria-selected',active);row.setAttribute('aria-posinset',i+1);row.setAttribute('aria-setsize',shown.length);
+ ui.check.hidden=!multi;ui.check.classList.toggle('checked',selected.has(t));
+ ui.check.title=tr('Выбрать');ui.overlay.title=tr('Слушать / пауза');
+ ui.time.textContent=!t.hasAudio?tr('Фон'):t.duration?clock(t.duration):t.seconds?'≈ '+clock(t.seconds):'—';
+ ui.time.title=t.duration?tr('Длительность трека'):tr('Примерная длина карты');
+ ui.heart.classList.toggle('liked',liked);ui.heart.title=liked?tr('Убрать из избранного'):tr('В избранное');
+ ui.more.title=tr('Меню трека')
+}
 function discardRow(row){
- const img=row.querySelector('img[data-src]');
- if(img){observer.unobserve(img);pendingThumbs.delete(img)}
- row.remove()
+ releaseThumb(row.ui.img);row.ui.img=null;row.song=null;
+ row.remove();if(freeRows.length<40)freeRows.push(row)
+}
+function attachThumb(row){
+ const t=row.song,ui=row.ui;
+ if(!t||ui.img||(!t.pics.length&&!t.scanArt))return;
+ ui.img=thumbnail(t,ui.index);ui.thumb.insertBefore(ui.img,ui.overlay)
 }
 function render(reset=false){
- const list=$('list');
- if(reset){visible.forEach(discardRow);visible.clear();rh=parseInt(getComputedStyle(document.documentElement).getPropertyValue('--rh'));list.style.height=(shown.length*rh)+'px'}
- let start=Math.max(0,Math.floor(scrollEl.scrollTop/rh)-2),end=Math.min(shown.length,Math.ceil((scrollEl.scrollTop+scrollEl.clientHeight)/rh)+2);
+ const list=$('list'),viewport=scrollEl.clientHeight;
+ const height=reset?parseInt(getComputedStyle(document.documentElement).getPropertyValue('--rh')):rh;
+ if(reset){rh=height;list.style.height=(shown.length*rh)+'px'}
+ const y=scrollEl.scrollTop;
+ const start=viewport?Math.max(0,Math.floor(y/rh)-2):0;
+ const end=viewport?Math.min(shown.length,Math.ceil((y+viewport)/rh)+2):0;
  for(const [i,row] of visible)if(i<start||i>=end){discardRow(row);visible.delete(i)}
- for(let i=start;i<end;i++)if(!visible.has(i)){
-  const row=trackRow(shown[i]);row.style.top=i*rh+'px';visible.set(i,row);list.append(row)
+ const batch=document.createDocumentFragment();
+ for(let i=start;i<end;i++){
+  const live=visible.get(i);
+  if(live){if(reset)bindTrack(live,shown[i],i);continue}
+  const row=freeRows.pop()||trackRow();
+  bindTrack(row,shown[i],i);visible.set(i,row);batch.append(row)
  }
- if(typeof scheduleTimes==="function")scheduleTimes();
+ if(batch.childElementCount)list.append(batch);
+ if(typeof scheduleTimes==='function')scheduleTimes()
 }
 scrollEl.onscroll=()=>{
- const now=performance.now();
- if(now-lastScroll<60){
+ const now=performance.now(),y=scrollEl.scrollTop,elapsed=now-lastScroll;
+ // Keep artwork loading during a slow wheel scroll, but skip transient rows in a fling.
+ const rapid=elapsed<85&&Math.abs(y-lastTop)>rh*Math.max(.4,elapsed/36);
+ if(rapid||thumbIdle){
+  if(!thumbIdle)scrollEl.classList.add('flinging');
   clearTimeout(thumbIdle);
-  thumbIdle=setTimeout(()=>{thumbIdle=0;scheduleThumbs()},80)
+  thumbIdle=setTimeout(()=>{
+   thumbIdle=0;scrollEl.classList.remove('flinging');
+   visible.forEach(attachThumb);scheduleThumbs()
+  },rapid?85:35)
  }
- lastScroll=now;render()
+ lastTop=y;lastScroll=now;render()
 };
 new ResizeObserver(()=>render(true)).observe(scrollEl);
 let coverTimer=0,token=0,wantPlay=false,ready=false,loadTimer=0,lastPick=-Infinity,artRequest=null,pendingImage=null;
@@ -240,8 +286,6 @@ function paintActive(){
   const active=shown[i]===current;
   if(row.classList.contains('current')===active)continue;
   row.classList.toggle('current',active);row.setAttribute('aria-selected',active);
-  const overlay=row.querySelector('.overlay');
-  if(overlay)overlay.innerHTML=trackOverlay(active)
  }
 }
 function pick(t,autoplay=false,why='direct'){
@@ -259,10 +303,9 @@ function pick(t,autoplay=false,why='direct'){
  setText('mapper',tr('Карта от ')+t.mapper+(t.variant?'  ·  '+t.variant:'')+(t.setId>0?'  ·  #'+t.setId:''));
  $('now').textContent='0:00';$('end').textContent=t.duration?clock(t.duration):'–:––';
  $('seek').value=0;$('seek').disabled=true;bar('seek');
- $('play').disabled=!t.hasAudio;$('mp3').disabled=!t.hasAudio||saving;
- $('banner').disabled=true;$('saveBg').disabled=saving||!t.pics.length;
+ $('play').disabled=!t.hasAudio;
  $('expand').hidden=$('dimensions').hidden=$('variants').hidden=true;
- paintHeart();prefs();paintActive();
+ paintHeart();paintActive();
  wantPlay=autoplay&&t.hasAudio;
  // Selection stays immediate. Don't start a media pipeline for every key repeat.
  const commit=()=>{
@@ -282,7 +325,6 @@ function showArt(){
  $('number').textContent=(p+1)+' / '+t.pics.length;
  $('variants').title=art?.label||'';
  $('expand').hidden=$('dimensions').hidden=true;
- $('banner').disabled=true;$('saveBg').disabled=!art||saving;
  const emptyArt=()=>{image.hidden=true;image.removeAttribute('src');ambientArt(null)};
  if(t.scanArt){
   const v=version;artRequest=new AbortController();
@@ -304,7 +346,6 @@ function showArt(){
    image=incoming;image.id='image';old.after(image);
    $('expand').hidden=$('dimensions').hidden=false;
    revealArt(old,image);artReady();
-   $('banner').disabled=saving;
    $('dimensions').textContent=image.naturalWidth+' × '+image.naturalHeight+'  ·  '+art.ext.toUpperCase();
  };
  incoming.onerror=()=>{if(rev===artRevision){pendingImage=null;emptyArt();notify(tr('Не получилось открыть фон этой карты.'),true)}};
@@ -355,7 +396,7 @@ on('mute',()=>{$('volume').value=player.volume?0:store.unmute||35;volume()});vol
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape')hideMenus();
  if(document.querySelector('dialog[open]')){
-  if($('effects').open&&e.code==='Space'){e.preventDefault();if(!e.repeat)toggle()}
+  if(($('effects').open||$('downloads').open||$('editor').open||$('lineup').open)&&e.code==='Space'&&!e.target.matches('input,textarea')){e.preventDefault();if(!e.repeat)toggle()}
   return
  }
  if(e.key==='F5'){e.preventDefault();if(!loading&&!saving)post('load');return}
@@ -379,19 +420,68 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();move(e.key==='ArrowDown'?1:-1)}
  if(['ArrowLeft','ArrowRight'].includes(e.key)&&ready&&player.duration)player.currentTime=Math.max(0,player.currentTime+(e.key==='ArrowRight'?5:-5));
 });
+// A download owns its target even when playback advances via timer, tray or media keys.
+let download=null,exportId=0;
+function downloadButtons(){
+ if(!download)return;
+ const t=download.track;
+ const noArt=!t.pics[download.pic];
+ $('mp3').disabled=saving||!t.hasAudio;
+ $('saveBg').disabled=saving||noArt;
+ $('banner').disabled=saving||noArt||download.opening;
+ $('coverMenu').disabled=saving;
+ $('mp3').title=cover==='none'||noArt?tr('Без обложки'):cover==='full'?tr('С обложкой из целого фона'):tr('С квадратной обложкой из фона')
+}
+function releaseDownload(){
+ if(!download)return;
+ download.abort.abort();
+ if(download.image){download.image.removeAttribute('src');download.image=null}
+ discardItem($('exportTrack').firstChild);download=null
+}
+function openDownloads(t){
+ if(!t||loading||saving)return;
+ releaseDownload();
+ const target=download={track:t,version,pic:artIndex.get(t.id)||0,abort:new AbortController()};
+ $('exportTrack').append(item(t,true));downloadButtons();$('downloads').showModal();
+ if(t.scanArt){
+  fetch('http://beats.localhost/art/'+version+'/'+t.id,{signal:target.abort.signal}).then(r=>r.ok?r.json():[]).then(pics=>{
+   if(download!==target||target.version!==version)return;
+   t.pics=pics;t.scanArt=false;if(!pics[target.pic])target.pic=0;downloadButtons()
+  }).catch(()=>{})
+ }
+}
+for(const id of ['downloads','editor'])$(id).addEventListener('close',()=>{
+ if(!$('downloads').open&&!$('editor').open)releaseDownload()
+});
 function busy(state){
  saving=state;
- for(const id of ['refresh','changeFolder','changeSource','auto'])$(id).disabled=state;
- $('mp3').disabled=state||!current?.hasAudio;$('saveBg').disabled=state||!current?.pics.length;$('banner').disabled=state||image.hidden||$('expand').hidden;
+ for(const id of ['refresh','changeFolder','changeSource','auto','saveOpen','fullSave'])$(id).disabled=state;
+ for(const btn of $$('[data-act=save],[data-mode]'))btn.disabled=state;
  $('downloadMany').disabled=state||!selected.size;
- if(!state)$('task').hidden=true;
+ if(!state)$('task').hidden=true
 }
-function save(mode,items=[current],data=null){
+async function save(mode,items=[current],data=null,target=null){
  if(loading||saving||!items.length)return;
- $('downloads').close();$('toast').hidden=true;busy(true);
- post('save',{mode,cover,version,items:items.map(t=>[t.id,artIndex.get(t.id)||0]),data})
+ if(target&&target.version!==version){
+  notify(tr('Список обновился. Выбери трек заново.'),true);return
+ }
+ const id=++exportId;
+ const job={id,mode,cover,version,items:items.map(t=>[t.id,target?target.pic:artIndex.get(t.id)||0]),data};
+ $('downloads').close();$('editor').close();$('toast').hidden=true;busy(true);
+ $('job').textContent=tr('Сохранение · ')+items[0].title;
+ $('jobProgress').style.width='0%';$('task').hidden=false;
+ $('cancel').disabled=true;
+ try{
+  const result=await window.__TAURI__.core.invoke('export_files',{job});
+  if(result.errors)notify(tr('Сохранено ')+result.done+tr(', ошибок ')+result.errors+'. '+localError(result.firstError),true,result.done>0);
+  else if(result.cancelled)notify(tr('Отменено. Сохранено файлов — ')+result.done,false,result.done>0);
+  else notify(result.done===1?tr('Сохранено · ')+result.file:tr('Сохранено файлов — ')+result.done,false,true);
+  return result
+ }catch(e){notify(localError(String(e)),true)}
+ finally{if(id===exportId)busy(false)}
 }
-on('mp3',()=>save('mp3'));on('saveBg',()=>save('bg'));
+on('mp3',()=>{if(download)save('mp3',[download.track],null,download)});
+on('saveBg',()=>{if(download)save('bg',[download.track],null,download)});
 $$('[data-mode]').forEach(n=>n.onclick=()=>save(n.dataset.mode,[...selected]));
 function failed(msg){
  $('refresh').classList.remove('spinning');loading=false;$('status').classList.remove('connected');$('loader').hidden=false;
@@ -440,39 +530,63 @@ const connected=window.__TAURI__.event.listen('reply',async e=>{
   case 'updated':await applyChanges(m.version);break;
   case 'loadError':failed(m.error);break;
   case 'saving':
-   $('task').hidden=false;$('job').textContent=(m.total>1?m.done+' / '+m.total+' · ':tr('Сохранение · '))+m.title;
+   if(!saving||m.id!==exportId)break;
+   $('cancel').disabled=false;
+   $('job').textContent=(m.total>1?m.done+' / '+m.total+' · ':tr('Сохранение · '))+m.title;
    $('jobProgress').style.width=(m.total===1?52:100*m.done/m.total)+'%';break;
-  case 'saved':
-   busy(false);
-   if(m.errors)notify(tr('Сохранено ')+m.done+tr(', ошибок ')+m.errors+'. '+localError(m.firstError),true,m.done>0);
-   else if(m.cancelled)notify(tr('Отменено. Сохранено файлов — ')+m.done,false,m.done>0);
-   else notify(m.done===1?tr('Сохранено · ')+m.file:tr('Сохранено файлов — ')+m.done,false,true);
-   break;
   case 'notice':notify(m.text);break;
-  case 'error':busy(false);notify(m.error,true);break;
+  case 'error':notify(m.error,true);break;
  }
 });
 const canvas=$('crop'),ctx=canvas.getContext('2d',{alpha:false});
-let cx=.5,cy=.5,drag=null;
+let cx=.5,cy=.5,drag=null,outputW=0,outputH=0,cropFrame=0;
 function redraw(){
- const w=canvas.width,h=canvas.height,iw=image.naturalWidth,ih=image.naturalHeight;
- const k=Math.max(w/iw,h/ih)*$('zoom').value/100,sw=w/k,sh=h/k;
- const x=Math.min(iw-sw,Math.max(0,iw*cx-sw/2)),y=Math.min(ih-sh,Math.max(0,ih*cy-sh/2));
- cx=(x+sw/2)/iw;cy=(y+sh/2)/ih;
- ctx.fillStyle='#111116';ctx.fillRect(0,0,w,h);ctx.imageSmoothingQuality='high';
- ctx.drawImage(image,x,y,sw,sh,0,0,w,h);
- $('sizeLabel').textContent=w+' × '+h+'  ·  JPG';$('zoomLevel').textContent=$('zoom').value+'%';bar('zoom');
+ if(cropFrame)return;
+ cropFrame=requestAnimationFrame(()=>{
+  cropFrame=0;
+  const source=download?.image;
+  if(!$('editor').open||!source||!outputW)return;
+  const iw=source.naturalWidth,ih=source.naturalHeight;
+  const k=Math.max(outputW/iw,outputH/ih)*$('zoom').value/100,sw=outputW/k,sh=outputH/k;
+  const x=Math.min(iw-sw,Math.max(0,iw*cx-sw/2)),y=Math.min(ih-sh,Math.max(0,ih*cy-sh/2));
+  cx=(x+sw/2)/iw;cy=(y+sh/2)/ih;
+  ctx.fillStyle='#111116';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(source,x,y,sw,sh,0,0,canvas.width,canvas.height);
+  $('zoomLevel').textContent=$('zoom').value+'%';bar('zoom')
+ })
 }
 function reset(){cx=cy=.5;$('zoom').value=100;redraw()}
 function resize(w,h){
  const ok=[w,h].every(n=>Number.isInteger(n)&&n>=64&&n<=4096);
  $('saveBanner').disabled=!ok;
- if(!ok){$('sizeLabel').textContent=tr('Укажи от 64 до 4096 пикселей');return}
- canvas.width=w;canvas.height=h;
+ if(!ok){outputW=0;$('sizeLabel').textContent=tr('Укажи от 64 до 4096 пикселей');return}
+ outputW=w;outputH=h;
+ const ratio=Math.min(1,1100/w,820/h);
+ canvas.width=Math.max(1,Math.round(w*ratio));canvas.height=Math.max(1,Math.round(h*ratio));
  canvas.style.width='min(100%, '+43*w/h+'vh)';
- canvas.style.height='auto';reset()
+ canvas.style.height='auto';$('sizeLabel').textContent=w+' × '+h+'  ·  JPG';reset()
 }
-on('banner',()=>{$('downloads').close();$('editor').showModal();$('sizes').querySelector('.chosen').click()});
+on('banner',async()=>{
+ const target=download;
+ if(!target||target.opening)return;
+ target.opening=true;downloadButtons();
+ const picture=target.image=new Image();
+ picture.crossOrigin='anonymous';picture.decoding='async';
+ picture.src='http://beats.localhost/image/'+target.version+'/'+target.track.id+'/'+target.pic;
+ try{
+  await picture.decode();
+  if(download!==target||!$('downloads').open)return;
+  $('downloads').close();$('editor').showModal();$('sizes').querySelector('.chosen').click()
+ }catch{
+  if(download===target&&$('downloads').open)notify(tr('Не получилось открыть фон этой карты.'),true)
+ }finally{
+  target.opening=false;if(download===target)downloadButtons()
+ }
+});
+$('editor').addEventListener('close',()=>{
+ if($('editor').open)return;
+ cancelAnimationFrame(cropFrame);cropFrame=0;drag=null;canvas.width=canvas.height=1
+});
 on('reset',reset);$('zoom').oninput=redraw;
 $$('[data-size]').forEach(b=>b.onclick=()=>{
  $$('[data-size]').forEach(n=>n.classList.toggle('chosen',n===b));
@@ -481,11 +595,15 @@ $$('[data-size]').forEach(b=>b.onclick=()=>{
 });
 $('cw').oninput=$('ch').oninput=()=>resize(+$('cw').value,+$('ch').value);
 canvas.onpointerdown=e=>{
- const k=Math.max(canvas.width/image.naturalWidth,canvas.height/image.naturalHeight)*$('zoom').value/100;
- drag={x:e.clientX,y:e.clientY,cx,cy,dx:canvas.width/canvas.clientWidth/k/image.naturalWidth,dy:canvas.height/canvas.clientHeight/k/image.naturalHeight};
+ if(!outputW||!download?.image)return;
+ const {naturalWidth:iw,naturalHeight:ih}=download.image;
+ const k=Math.max(outputW/iw,outputH/ih)*$('zoom').value/100;
+ drag={x:e.clientX,y:e.clientY,cx,cy,dx:outputW/canvas.clientWidth/k/iw,dy:outputH/canvas.clientHeight/k/ih};
  canvas.setPointerCapture(e.pointerId)
 };
 canvas.onpointermove=e=>{if(drag){cx=drag.cx-(e.clientX-drag.x)*drag.dx;cy=drag.cy-(e.clientY-drag.y)*drag.dy;redraw()}};
 canvas.onlostpointercapture=()=>drag=null;
 canvas.onwheel=e=>{e.preventDefault();$('zoom').value=+$('zoom').value-Math.sign(e.deltaY)*8;redraw()};
-on('saveBanner',()=>{const data=canvas.toDataURL('image/jpeg',.955).split(',')[1];$('editor').close();save('banner',[current],data)});
+on('saveBanner',()=>{
+ if(download&&outputW)save('banner',[download.track],JSON.stringify([outputW,outputH,cx,cy,+$('zoom').value/100]),download)
+});

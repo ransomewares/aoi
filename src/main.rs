@@ -84,6 +84,12 @@ fn dispatch(app: &AppHandle, msg: Value) -> Result<()> {
     let win = app.get_webview_window("main").context("Окно закрыто")?;
     let frame = app.state::<Frame>();
     match op {
+        "load" if msg["reuse"] == true && lib.reconnect(app) => {
+            reply(
+                app,
+                json!({"type":"compact","compact":frame.mini.lock().unwrap().is_some()}),
+            );
+        }
         "mini" => toggle_mini(app, &win, &frame)?,
         "background" => desktop::background(&win, msg["hidden"] == true),
         "tray" => frame.tray.store(msg["value"] == true, Ordering::Release),
@@ -150,6 +156,27 @@ fn dispatch(app: &AppHandle, msg: Value) -> Result<()> {
         }
     }
     Ok(())
+}
+// A download has its own completion promise. A failed or rejected request must also
+// settle the sender even if a background scan was the first to take the library.
+#[tauri::command]
+async fn export_files(app: AppHandle, job: Value) -> std::result::Result<Value, String> {
+    let lib = app.state::<Library>();
+    if lib.busy.swap(true, Ordering::AcqRel) {
+        return Err("Дождись завершения текущей операции.".into());
+    }
+    lib.cancel.store(false, Ordering::Release);
+    let worker = app.clone();
+    let result =
+        tauri::async_runtime::spawn_blocking(move || worker.state::<Library>().save(&worker, &job))
+            .await;
+    lib.busy.store(false, Ordering::Release);
+    if lib.exit.load(Ordering::Acquire) {
+        app.exit(0)
+    }
+    result
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
 }
 #[tauri::command]
 async fn message(app: AppHandle, msg: Value) {
@@ -223,6 +250,7 @@ fn setup(app: &mut tauri::App) -> std::result::Result<(), Box<dyn std::error::Er
         navigation: [prev, next, show, exit],
     });
     let win = app.get_webview_window("main").unwrap();
+    desktop::recover_renderer(&win);
     if let Some(m) = win.current_monitor()? {
         let area = m.work_area();
         let factor = m.scale_factor();
@@ -294,6 +322,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             message,
+            export_files,
             desktop::account,
             desktop::hardware
         ])

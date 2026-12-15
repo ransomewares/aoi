@@ -113,7 +113,14 @@ input.fader[type=range]::-webkit-slider-thumb{margin:0 -4px 0 0;width:13px;heigh
 .fxFoot{gap:12px;border-top:1px solid var(--stroke);margin-top:13px;padding-top:12px}
 .fxFoot .setting{margin:10px 0}
 .flow{max-height:50vh;overflow-y:auto;overscroll-behavior:contain}
-#queueRows{max-height:46vh}
+#queueRows{max-height:46vh;overflow-anchor:none}
+#queueList{position:relative}
+#queueList .item{position:absolute;height:60px;inset-inline:0;contain:layout paint}
+#scroll{overflow-anchor:none}
+#list .track{contain:layout paint}
+#scroll.flinging .track,#scroll.flinging .track *{transition:none!important}
+#scroll.flinging .track:hover:not(.current){background:transparent}
+#scroll.flinging .track:not(.current) .overlay{opacity:0}
 #shelfRows h3{margin:16px 0 6px;color:var(--muted);font-size:12px;letter-spacing:.1px}
 .shelf{gap:8px}
 .shelf>button.grow{display:flex;justify-content:space-between;text-align:left;gap:12px;color:var(--fg);padding:13px}

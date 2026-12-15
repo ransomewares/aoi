@@ -41,5 +41,53 @@ fn maps_without_database() -> anyhow::Result<()> {
     assert_eq!((cover.width(), cover.height()), (80, 80));
     assert!((media::duration(&path)? - 1.).abs() < 0.1);
     assert_eq!(fs::read(map.join(".wav"))?, wav);
+    let jpg = media::save(
+        temp.path(),
+        row,
+        0,
+        "banner",
+        "none",
+        "[641,320,0.3,0.6,2.1]",
+        &cancel,
+    )?;
+    assert_eq!(
+        image::image_dimensions(temp.path().join("Баннеры").join(jpg))?,
+        (641, 320)
+    );
+    assert!(media::save(
+        temp.path(),
+        row,
+        0,
+        "banner",
+        "none",
+        "[9999,30,0,0,0]",
+        &cancel
+    )
+    .is_err());
+    // Export the tagged MP3 again and compare every byte after the ID3 tag.
+    let mut mp3 = cat.tracks.into_iter().next().unwrap();
+    mp3.audio = path.clone();
+    mp3.title = "Copy".into();
+    let output = media::save(temp.path(), &mp3, 0, "mp3", "none", "", &cancel)?;
+    let dst = temp.path().join("MP3").join(output);
+    let tag = id3::Tag::read_from_path(&dst)?;
+    assert_eq!(tag.title(), Some("Copy"));
+    assert!(tag.pictures().next().is_none());
+    let frames = |p: &std::path::Path| -> anyhow::Result<Vec<u8>> {
+        use std::io::Read;
+        let mut f = fs::File::open(p)?;
+        assert!(id3::Tag::skip(&mut f)?);
+        let mut data = vec![];
+        f.read_to_end(&mut data)?;
+        Ok(data)
+    };
+    assert_eq!(frames(&dst)?, frames(&path)?);
+    let cancelled = AtomicBool::new(true);
+    assert!(media::save(temp.path(), &mp3, 0, "mp3", "none", "", &cancelled).is_err());
+    assert!(fs::read_dir(temp.path().join("MP3"))?.all(|f| !f
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .starts_with(".aoi-")));
     Ok(())
 }

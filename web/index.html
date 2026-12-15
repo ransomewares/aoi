@@ -112,7 +112,7 @@
 <label class="setting">Анимация спектра<input id="spectrumToggle" type="checkbox"></label>
 <canvas id="sample" width="32" height="24" hidden></canvas></dialog>
 <dialog id="timer"><div class="row bar"><h2 class="grow el">Таймер сна</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div class="choices row" id="delays"><button data-delay="15">15 мин</button><button data-delay="30">30 мин</button><button data-delay="60">1 час</button><button data-delay="end">До конца трека</button></div><div class="row"><p class="grow" id="remaining"></p><button class="plain" id="noTimer">Отключить</button></div></dialog>
-<dialog id="lineup"><div class="row bar"><h2 class="grow el">Очередь</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div id="queueNow"></div><div class="row subhead"><h3 class="grow" id="upcoming">Дальше</h3><button class="plain" id="clearQueue">Очистить</button></div><div id="queueRows" class="flow"></div><button id="moreQueue" class="plain">Показать ещё</button></dialog>
+<dialog id="lineup"><div class="row bar"><h2 class="grow el">Очередь</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div id="queueNow"></div><div class="row subhead"><h3 class="grow" id="upcoming">Дальше</h3><button class="plain" id="clearQueue">Очистить</button></div><div id="queueRows" class="flow" tabindex="0"><div id="queueList" role="list"></div></div></dialog>
 <dialog id="shelves"><div class="row bar"><h2 class="grow el"><span id="shelfTitle">Плейлисты</span></h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div id="shelfRows" class="flow"></div><form id="createList" class="row field"><input required type="text" maxlength="70" id="listName" placeholder="Название плейлиста" autocomplete="off"><button type="submit" class="mini" data-icon="plus">Создать</button></form></dialog>
 <dialog id="changeList"><div class="row bar"><h2 class="grow el">Изменить плейлист</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><form class="row field" id="editList"><input type="text" required id="newName" maxlength="70"><button class="mini" type="submit">Сохранить</button></form><button id="deleteList" class="plain">Удалить плейлист</button><p>Файлы и карты останутся в osu!</p></dialog>
 <dialog id="effects"><div class="row bar"><h2 class="grow el">Звук</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><div class="choices row" id="fxTabs"><button id="fxTab">Эффекты</button><button id="eqTab">Эквалайзер</button></div>
@@ -172,7 +172,7 @@
  <div class="path row"><span class="grow" id="source"></span><button class="plain" id="changeSource">Изменить</button></div>
  <div class="row"><p id="sourceInfo" class="grow"></p><button id="auto" class="plain">Выбрать другую</button></div>
  </section>
- <div class="footnote row">aoi 3.1<div class="grow"></div><button id="licenses">Лицензии</button></div>
+ <div class="footnote row">aoi 3.1.1<div class="grow"></div><button id="licenses">Лицензии</button></div>
 </dialog>
 <dialog id="credits"><div class="row bar"><h2 class="grow">Лицензии</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div><pre id="legal"></pre></dialog>
 <dialog id="viewer"><img alt="Фон карты в полном размере" id="full"><button class="glass icon exit" data-icon="close" title="Закрыть"></button><button id="fullSave" class="mini" data-icon="download">Скачать фон</button></dialog>

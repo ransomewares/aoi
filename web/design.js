@@ -118,8 +118,7 @@ window.addEventListener('aoi-language',()=>{
   $('format').textContent=t.hasAudio?t.format:tr('Только фон');
   setText('mapper',tr('Карта от ')+t.mapper+(t.variant?'  ·  '+t.variant:'')+(t.setId>0?'  ·  #'+t.setId:''));
   sourceSummary(setCount);libraryTitle();
-  const y=scrollEl.scrollTop;
-  sortRows();scrollEl.scrollTop=y;render();renderFollowing();paintWave();
+  sortRows(true);renderFollowing();paintWave();
  }
  $('toast').hidden=true
 });

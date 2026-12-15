@@ -9,7 +9,6 @@ anyhow = "1"
 sha2 = "0.10"
 md-5 = "0.10"
 image = { version="0.25", default-features=false, features=["jpeg","png","webp","bmp","gif"] }
-base64 = "0.22"
 id3 = "1"
 libloading = "0.8"
 tempfile = "3"

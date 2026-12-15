@@ -1,6 +1,5 @@
 //! Image decoding, MP3 tagging, Ogg/WAVE conversion and atomic export.
 use super::*;
-use base64::Engine;
 use id3::{
     frame::{Comment, Picture, PictureType},
     Tag, TagLike, Version,
@@ -151,7 +150,7 @@ impl Drop for Lame {
     }
 }
 static LAME: OnceLock<libloading::Library> = OnceLock::new();
-fn transcode(audio: &Path, out: &mut fs::File, cancel: &AtomicBool) -> Result<()> {
+fn transcode(audio: &Path, out: &mut impl Write, cancel: &AtomicBool) -> Result<()> {
     let mut stream = probe(audio)?;
     let track = stream.default_track().context("Нет аудиодорожки")?;
     let id = track.id;
@@ -200,6 +199,7 @@ fn transcode(audio: &Path, out: &mut fs::File, cancel: &AtomicBool) -> Result<()
         );
         let flush = function!("encode_flush", Ptr, *mut u8, i32);
         let mut bytes = vec![0u8; 65536];
+        let mut buffer: Option<SampleBuffer<i16>> = None;
         loop {
             ensure!(!cancel.load(Ordering::Relaxed), "Отменено");
             let packet = match stream.next_packet() {
@@ -219,7 +219,16 @@ fn transcode(audio: &Path, out: &mut fs::File, cancel: &AtomicBool) -> Result<()
                 decoded.spec().channels.count() == channels,
                 "Изменилось число каналов"
             );
-            let mut pcm = SampleBuffer::<i16>::new(decoded.capacity() as u64, *decoded.spec());
+            if buffer
+                .as_ref()
+                .is_none_or(|b| b.capacity() < decoded.capacity() * channels)
+            {
+                buffer = Some(SampleBuffer::<i16>::new(
+                    decoded.capacity() as u64,
+                    *decoded.spec(),
+                ));
+            }
+            let pcm = buffer.as_mut().unwrap();
             pcm.copy_interleaved_ref(decoded);
             for samples in pcm.samples_mut().chunks_mut(16384 * channels) {
                 let n = if channels == 2 {
@@ -250,6 +259,17 @@ fn transcode(audio: &Path, out: &mut fs::File, cancel: &AtomicBool) -> Result<()
     }
     Ok(())
 }
+fn copy_audio(src: &mut fs::File, dest: &mut fs::File, cancel: &AtomicBool) -> Result<()> {
+    let mut buffer = vec![0u8; 128 * 1024];
+    loop {
+        ensure!(!cancel.load(Ordering::Relaxed), "Отменено");
+        let n = src.read(&mut buffer)?;
+        if n == 0 {
+            return Ok(());
+        }
+        dest.write_all(&buffer[..n])?;
+    }
+}
 fn song(
     out: &mut fs::File,
     t: &Track,
@@ -262,14 +282,23 @@ fn song(
     let mut signature = [0u8; 4];
     file.read_exact(&mut signature)?;
     file.rewind()?;
-    if &signature == b"OggS" || &signature == b"RIFF" {
-        transcode(&t.audio, out, cancel)?
-    } else {
-        std::io::copy(&mut file, out)?;
-    }
     ensure!(!cancel.load(Ordering::Relaxed), "Отменено");
-    out.rewind()?;
-    let mut tag = Tag::read_from2(&mut *out).unwrap_or_default();
+    let convert = &signature == b"OggS" || &signature == b"RIFF";
+    let mut tag = Tag::new();
+    if &signature[..3] == b"ID3" {
+        let length = file.metadata()?.len();
+        if Tag::skip(&mut file)? {
+            let offset = file.stream_position()?;
+            ensure!(offset < length, "Нет звука");
+            if offset <= 16 * 1024 * 1024 {
+                file.rewind()?;
+                tag = Tag::read_from2(&mut file).unwrap_or_default();
+                file.seek(std::io::SeekFrom::Start(offset))?;
+            }
+        } else {
+            file.rewind()?
+        }
+    }
     let game = if t.key.starts_with("stable-") {
         CLASSIC
     } else {
@@ -304,8 +333,56 @@ fn song(
             data: jpeg(&art.path, n, n, square, 93)?,
         });
     }
-    out.rewind()?;
-    tag.write_to_file(out, Version::Id3v23)?;
+    // Write the final ID3 prefix first, then stream the original frames exactly once.
+    ensure!(!cancel.load(Ordering::Relaxed), "Отменено");
+    tag.write_to(&mut *out, Version::Id3v23)?;
+    drop(tag);
+    if convert {
+        let mut writer = std::io::BufWriter::with_capacity(128 * 1024, out);
+        transcode(&t.audio, &mut writer, cancel)?;
+        writer.flush()?;
+    } else {
+        copy_audio(&mut file, out, cancel)?;
+    }
+    Ok(())
+}
+fn render_banner(art: &Art, crop: &str, out: &mut fs::File, cancel: &AtomicBool) -> Result<()> {
+    // The UI passes only the output size and normalized center/zoom, never a 4K bitmap.
+    let (w, h, cx, cy, zoom): (u32, u32, f64, f64, f64) = serde_json::from_str(crop)?;
+    ensure!(
+        (64..=4096).contains(&w)
+            && (64..=4096).contains(&h)
+            && (0.0..=1.0).contains(&cx)
+            && (0.0..=1.0).contains(&cy)
+            && (1.0..=10.0).contains(&zoom),
+        "Некорректный размер изображения"
+    );
+    let reader = image::ImageReader::open(&art.path)?.with_guessed_format()?;
+    let (iw, ih) = reader.into_dimensions()?;
+    ensure!(
+        (1..=100_000_000).contains(&(iw as u64 * ih as u64)),
+        "Некорректный размер изображения"
+    );
+    let scale = (w as f64 / iw as f64).max(h as f64 / ih as f64) * zoom;
+    let sw = ((w as f64 / scale).round() as u32).clamp(1, iw);
+    let sh = ((h as f64 / scale).round() as u32).clamp(1, ih);
+    let left = ((cx * iw as f64 - sw as f64 / 2.).round() as u32).min(iw - sw);
+    let top = ((cy * ih as f64 - sh as f64 / 2.).round() as u32).min(ih - sh);
+    let source = image::ImageReader::open(&art.path)?
+        .with_guessed_format()?
+        .decode()?
+        .into_rgb8();
+    ensure!(
+        source.dimensions() == (iw, ih) && !cancel.load(Ordering::Relaxed),
+        "Отменено"
+    );
+    let view = image::imageops::crop_imm(&source, left, top, sw, sh);
+    let scaled = image::imageops::resize(&*view, w, h, image::imageops::FilterType::CatmullRom);
+    drop(source);
+    ensure!(!cancel.load(Ordering::Relaxed), "Отменено");
+    let mut writer = std::io::BufWriter::new(out);
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut writer, 96).encode_image(&scaled)?;
+    writer.flush()?;
     Ok(())
 }
 pub fn check_folder(folder: &Path, source: &Source) -> Result<()> {
@@ -375,21 +452,16 @@ pub fn save(
     match mode {
         "mp3" => song(out, t, art, cover, cancel)?,
         "bg" => {
-            std::io::copy(&mut fs::File::open(&art.unwrap().path)?, out)?;
+            copy_audio(&mut fs::File::open(&art.unwrap().path)?, out, cancel)?;
         }
         _ => {
-            ensure!(banner.len() < 48_000_000, "Слишком большой баннер");
-            let data = base64::engine::general_purpose::STANDARD.decode(banner)?;
-            ensure!(
-                data.starts_with(&[255, 216]) && data.ends_with(&[255, 217]) && data.len() > 32,
-                "Не удалось подготовить баннер."
-            );
-            out.write_all(&data)?;
+            render_banner(art.context("У этой карты нет фона.")?, banner, out, cancel)?;
         }
     }
     out.flush()?;
     ensure!(!cancel.load(Ordering::Relaxed), "Отменено");
     for i in 1..=10000 {
+        ensure!(!cancel.load(Ordering::Relaxed), "Отменено");
         let name = if i == 1 {
             format!("{stem}.{extension}")
         } else {

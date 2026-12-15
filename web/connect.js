@@ -70,7 +70,7 @@ function trackInStage(){
  peaks=null;clearTimeout(waveTimer);waveRequest?.abort();waveKey=-1;paintWave();renderFollowing()
 }
 function renderFollowing(){
- if(!inStage())return;
+ if(!inStage()||$('lineup').open)return;
  $('coming').replaceChildren();
  const count=Math.max(1,Math.min(5,Math.floor($('coming').clientHeight/48)));
  for(const [i,t] of up.slice(0,count).entries()){
@@ -154,7 +154,7 @@ async function applyChanges(nextVersion){
  try{
   const db=await (await fetch('http://beats.localhost/library')).json();
   if(loading||db.root!==root||nextVersion<=version)return;
-  const old=byKey,activeScope=scope,oldSets=sets.length,y=scrollEl.scrollTop,selectedKeys=[...selected].map(t=>t.key);
+  const old=byKey,activeScope=scope,oldSets=sets.length,selectedKeys=[...selected].map(t=>t.key);
   const oldCount=rows.length,isFav=onlyFav;
   version=nextVersion;rows=db.tracks;
   for(const t of rows){
@@ -168,11 +168,11 @@ async function applyChanges(nextVersion){
   selected=new Set(selectedKeys.map(k=>byKey.get(k)).filter(Boolean));
   const t=byKey.get(current.key);
   if(!t||!ready){
-   const auto=!player.paused;sortRows();pick(t||shown[0]||rows[0],auto)
+   const auto=wantPlay||!player.paused;sortRows();pick(t||shown[0]||rows[0],auto)
   }else{
    current=t;manual=remap(up.slice(0,manual)).length;
    up=remap(up);before=remap(before);order=remap(order);
-   sortRows();scrollEl.scrollTop=y;render(true);
+   sortRows(true);
    showArt();renderFollowing();paintHeart();persistLater();
   }
   sourceSummary(db.sets);
@@ -181,4 +181,4 @@ async function applyChanges(nextVersion){
   if(oldCount!==rows.length||oldSets!==sets.length)notify(tr('Медиатека обновлена · ')+fmt(rows.length)+tr(' записей'))
  }catch{notify(tr('Не удалось обновить библиотеку. Нажми F5 для повторной загрузки.'),true)}
 }
-document.addEventListener('DOMContentLoaded',()=>connected.then(()=>post('load')).catch(e=>failed(String(e))),{once:true});
+document.addEventListener('DOMContentLoaded',()=>connected.then(()=>post('load',{reuse:true})).catch(e=>failed(String(e))),{once:true});

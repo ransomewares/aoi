@@ -120,6 +120,18 @@ impl Library {
     fn cfg(&self) -> Settings {
         self.cfg.lock().unwrap().clone()
     }
+    // A replacement renderer can reattach even while a file is being exported.
+    pub fn reconnect(&self, app: &AppHandle) -> bool {
+        let Some(idx) = self.index() else {
+            return false;
+        };
+        self.config(app);
+        reply(
+            app,
+            json!({"type":"loaded","version":idx.version,"reused":true}),
+        );
+        true
+    }
     fn config(&self, app: &AppHandle) {
         let cfg = self.cfg();
         let idx = self.index();
@@ -287,12 +299,11 @@ impl Library {
                     }
                 }
             }
-            "save" => self.save(app, msg)?,
             _ => bail!("Неизвестная команда"),
         }
         Ok(())
     }
-    fn save(&self, app: &AppHandle, msg: &Value) -> Result<()> {
+    pub fn save(&self, app: &AppHandle, msg: &Value) -> Result<Value> {
         let idx = self.index().context("Медиатека не загружена")?;
         ensure!(
             msg["version"] == idx.version,
@@ -302,6 +313,10 @@ impl Library {
         let cover = msg["cover"].as_str().unwrap_or("square");
         let banner = msg["data"].as_str().unwrap_or_default();
         let items: Vec<[usize; 2]> = serde_json::from_value(msg["items"].clone())?;
+        ensure!(
+            !items.is_empty() && items.len() <= idx.cat.tracks.len(),
+            "Трек не найден"
+        );
         let folder = self.cfg().folder;
         self.check(&folder)?;
         let mut jobs = vec![];
@@ -326,7 +341,7 @@ impl Library {
             if done + errors == 0 || timer.elapsed().as_millis() > 110 {
                 reply(
                     app,
-                    json!({"type":"saving","done":done+errors,"total":total,"title":t.title}),
+                    json!({"type":"saving","id":msg["id"],"done":done+errors,"total":total,"title":t.title}),
                 );
                 timer = Instant::now()
             }
@@ -344,11 +359,9 @@ impl Library {
                 }
             }
         }
-        reply(
-            app,
-            json!({"type":"saved","done":done,"errors":errors,"firstError":first,"cancelled":self.cancel.load(Ordering::Acquire),"file":file,"mode":mode}),
-        );
-        Ok(())
+        Ok(
+            json!({"done":done,"errors":errors,"firstError":first,"cancelled":self.cancel.load(Ordering::Acquire),"file":file,"mode":mode}),
+        )
     }
     // The playing track remains seekable when a background rescan updates the index.
     pub fn audio(&self, version: u32, id: usize) -> Result<crate::streaming::Audio> {
