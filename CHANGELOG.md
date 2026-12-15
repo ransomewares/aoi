@@ -12,6 +12,12 @@
 
 <!-- Следующую правку опиши здесь. Для релиза перенеси готовые пункты в раздел с номером версии. -->
 
+## 3.2.1 · Плавные переходы
+
+*15 декабря 2026*
+
+Открыл **Плеер** и сразу вспомнил про другой трек? Можно вернуться в **Медиатеку** одним нажатием, даже если переход ещё идёт.
+
 ### Изменено
 
 - При переходе между медиатекой и плеером плавно сдвигаются сами панели. Когда ты возвращаешься в список, видимые строки и миниатюры уже на месте.
@@ -21,12 +27,23 @@
 
 ### Исправлено
 
-- При быстром переключении между медиатекой и плеером открывается последний выбранный экран. Панель плеера остаётся в границах окна с первого кадра.
-- Уменьшили рывки при открытии настроек и очереди. При смене темы кнопки и фон теперь меняют цвет одновременно.
+- При быстром переключении между медиатекой и плеером открывается последний выбранный экран. Анимация больше не увеличивает ширину области прокрутки.
+- Окна настроек и очереди открываются плавнее. При смене темы кнопки и фон теперь меняют цвет одновременно.
 
 ### Проект
 
-- Добавили [проверку плавности](https://github.com/ransomewares/aoi/blob/v3.2.1/tests/motion.js). Она измеряет интервалы между кадрами и проверяет воспроизведение во время переходов и прокрутки.
+- Добавили [проверку плавности](https://github.com/ransomewares/aoi/blob/v3.2.1/tests/motion.js). Она измеряет интервалы между вызовами `requestAnimationFrame` в WebView2 и проверяет, что при навигации и прокрутке музыка продолжает играть.
+
+<details>
+<summary><b>English · Smoother transitions</b></summary>
+
+- **Changed** library and player transitions to animate panels directly and reuse visible rows. Cover colors come from a smaller preview while full-size viewing and exports keep their original resolution.
+- **Changed** hardware acceleration to be on by default. Existing preferences are preserved. For lower memory use, turn it off in **Settings → General** and restart aoi.
+- **Improved** spectrum motion, theme changes and dialogs. The spectrum pauses while a dialog is open.
+- **Fixed** rapid navigation so the last selected view always wins. The player panel stays inside its bounds throughout the transition.
+- **Tests** The new motion benchmark checks frame timing, audio continuity and reduced motion.
+
+</details>
 
 ## 3.2.0 · Панорама и звук
 
