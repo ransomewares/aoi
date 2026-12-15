@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
  const invoke=(operation,value=null)=>window.__TAURI__.core.invoke('account',{operation,value});
- const defaultHost=''; // The deployment script writes only the public origin here.
+ const defaultHost='https://aoi-sync.aoi-music.workers.dev'; // Public Worker origin only.
  const allowed=/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/;
  let user=null,verifier='',loginHost='',revision=0,base=null,changes=0,incoming=false,syncing=false,timer;
  let aliases={},reverse=new Map();
@@ -108,7 +108,8 @@
   try{
    out('Проверяю сервер…');
    const health=await call(server,'/health');
-   if(health.app!=='aoi'||!health.configured)throw Error('Владелец сервера ещё не подключил OAuth osu!.');
+   if(health.app!=='aoi'||health.callback!==server+'/oauth/callback')throw Error('Не удалось подтвердить адрес сервера aoi.');
+   if(!health.configured)throw Error('Вход через osu! пока не настроен. Локальная медиатека доступна.');
    const tmp=hex(crypto.getRandomValues(new Uint8Array(32)));
    const challenge=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(tmp)));
    await invoke('login',{server,challenge});loginHost=server;verifier=tmp;
