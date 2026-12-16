@@ -12,6 +12,12 @@
 
 <!-- Следующую правку опиши здесь. Для релиза перенеси готовые пункты в раздел с номером версии. -->
 
+## 4.2.0 · Ровный ритм
+
+*16 декабря 2026*
+
+Меньше лишней работы при прокрутке, поиске и чтении длительности треков. В этом выпуске также появилась добровольная статистика использования. Музыку по-прежнему можно слушать офлайн и без входа.
+
 ### Плавность
 
 - **Прокрутка медиатеки.** aoi пропускает повторное обновление тех же строк. При прокрутке назад недавно просмотренные обложки дольше остаются в кэше.
@@ -33,6 +39,17 @@
 ### Проект
 
 - На [сайте aoi](https://ransomewares.github.io/aoi/) можно послушать демо, посмотреть плеер, скачать установщик или портативную версию и прочитать историю релизов. Сайт доступен на русском и английском.
+
+<details>
+<summary><b>English · Steady rhythm</b></summary>
+
+- **Library performance.** Scrolling skips redundant row updates and keeps recently viewed covers in memory. Up to three duration checks run at once. Single-word queries and indexing of ASCII titles take less work.
+- **Fixes.** Temporary read failures no longer permanently hide artwork or track lengths. Removing a beatmap from a saved queue no longer pushes another song into Play Next. Keyboard search keeps screen reader focus in sync with visible results.
+- **Optional usage statistics.** After 30 seconds of playback, aoi offers a choice. Reporting is off by default. Change it in **Settings → General** at any time. Offline playback and guest mode remain available.
+- If you opt in, aoi sends a random installation ID, version, playback status and daily listening time. Daily reports are stored separately from accounts for up to 90 days. Turning reporting off clears the ID. Song names, file paths and track history stay local.
+- **Project news.** The owner dashboard shows aggregate usage. The bilingual aoi website includes an interactive demo, downloads and release history.
+
+</details>
 
 ## 4.1.0 · Светомузыка
 
