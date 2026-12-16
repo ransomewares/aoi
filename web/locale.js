@@ -1,6 +1,13 @@
 'use strict';
 // Only UI strings are localized. Song, artist and playlist names stay as imported.
 const english = {
+ "Делиться статистикой aoi": "Share aoi usage statistics",
+ "Случайный ID установки, версия, статус плеера и время прослушивания за день. Без профиля и названий треков. Хранение до 90 дней.": "Random installation ID, version, playback status and daily listening time. No account or song names. Kept for up to 90 days.",
+ "Помочь узнать аудиторию aoi?": "Help us count aoi listeners?",
+ "Разрешить отправку статистики в aoi? Случайный ID установки, версия, статус плеера и время прослушивания за день. Без профиля и названий треков. Хранение до 90 дней.": "Share usage statistics with aoi? This includes a random installation ID, version, playback status and daily listening time. No account or song names. Kept for up to 90 days.",
+ "Выбор можно изменить в настройках.": "You can change this in Settings.",
+ "Не отправлять": "Don’t share",
+ "Разрешить": "Allow",
  "Вернуть": "Undo",
  "Уже в плейлисте": "Already in this playlist",
  "Убрано из плейлиста · ": "Removed from playlist · ",

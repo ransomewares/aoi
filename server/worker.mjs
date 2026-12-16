@@ -1,4 +1,6 @@
 // aoi — osu! authorization gateway. Never forward provider access tokens to the player.
+import {dayAt,validReport,record,snapshot} from './insights.mjs'
+import {adminPage} from './admin.mjs'
 const enc = new TextEncoder()
 const hex = b => Array.from(new Uint8Array(b), v => v.toString(16).padStart(2,'0')).join('')
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)))
@@ -105,13 +107,50 @@ async function route(req,env){
   if(path==='/health')return json({app:'aoi',configured,callback,clientIdReady,clientSecretReady})
   if(path==='/'&&method==='GET')return page('Сервис синхронизации aoi','aoi sync service')
   const ip=req.headers.get('CF-Connecting-IP')
-  const limiter=path.startsWith('/oauth/')||path==='/v1/finish'?env.AUTH_LIMIT:env.API_LIMIT
+  const owner=Number(env.AOI_OWNER_ID)
+  const enabled=Number.isSafeInteger(owner)&&owner>0&&configured
+  const adminStart=path==='/admin/sign-in'
+  const limiter=path.startsWith('/oauth/')||path==='/v1/finish'||adminStart?env.AUTH_LIMIT:env.API_LIMIT
   if(ip&&limiter&&!(await limiter.limit({key:path==='/v1/catalog'?'catalog:'+ip:ip})).success)return fail(429,'retry')
   if(path==='/v1/catalog'&&method==='POST')return configured?catalog(req,clientId,clientSecret):fail(503,'unavailable')
-  if(path==='/oauth/start'&&method==='GET'){
+  if(path==='/v1/usage'&&method==='POST'){
+    if(req.headers.get('Origin')!=='http://tauri.localhost')return fail(403,'origin')
+    const data=await body(req,256),at=now()
+    if(!validReport(data)||data.day!==dayAt(at))return fail(400,'report')
+    await record(db,await digest('aoi-usage-v1/'+data.id),data,at)
+    return new Response(null,{status:204,headers:base})
+  }
+  const adminCookie='__Host-aoi-owner'
+  const ownerFlags='; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='
+  const adminRedirect=(key,ttl)=>new Response(null,{status:303,headers:{...base,Location:'/admin',
+    'Set-Cookie':adminCookie+'='+key+ownerFlags+ttl}})
+  if(path==='/admin'||path.startsWith('/admin/')){
+    if(!enabled)return fail(404,'route')
+    if(path==='/admin/'&&method==='GET')return new Response(null,{status:302,headers:{...base,Location:'/admin'}})
+    if(!adminStart){
+      const key=req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-aoi-owner=([a-f0-9]{64})(?:;|$)/)?.[1]
+      const hash=key&&await digest('owner/'+key)
+      const authenticated=hash&&await stmt(db,'SELECT 1 FROM admin_sessions WHERE hash=? AND owner=? AND expires>?',hash,owner,now()).first()
+      if(path==='/admin'&&method==='GET')return adminPage(authenticated?'dashboard':'welcome',random())
+      if(!authenticated)return fail(401,'unauthorized')
+      if(path==='/admin/logout'&&method==='POST'){
+        if(req.headers.get('Origin')!==url.origin)return fail(403,'origin')
+        await stmt(db,'DELETE FROM admin_sessions WHERE hash=?',hash).run()
+        return adminRedirect('',0)
+      }
+      if(path==='/admin/data'&&method==='GET'){
+        if(req.headers.get('X-Aoi-Dashboard')!=='1')return fail(403,'origin')
+        return Response.json(await snapshot(db,now(),url.searchParams.get('live')==='1'),{
+          headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'}})
+      }
+      return fail(404,'route')
+    }
+  }
+  if((path==='/oauth/start'||adminStart)&&method==='GET'){
     if(!configured)return page('Вход ещё не настроен владельцем aoi','Sign-in is not configured for aoi yet','',503)
-    const challenge=url.searchParams.get('challenge')
-    if(!tokenPattern.test(challenge))return fail(400,'challenge')
+    // A desktop challenge is strictly hexadecimal. The owner flow is issued only here.
+    const challenge=adminStart?'owner:'+random():url.searchParams.get('challenge')
+    if(!adminStart&&!tokenPattern.test(challenge))return fail(400,'challenge')
     const state=random(),nonce=random()
     await stmt(db,'INSERT INTO login(state,challenge,expires) VALUES (?,?,?)',await digest(state+nonce),challenge,now()+600).run()
     const q=new URLSearchParams({client_id:clientId,redirect_uri:callback,response_type:'code',scope:'identify',state})
@@ -129,7 +168,10 @@ async function route(req,env){
     // Claim this state once before contacting the provider. A copied URL cannot sign in.
     const row=await stmt(db,'UPDATE login SET proof=? WHERE state=? AND expires>? AND proof IS NULL RETURNING challenge', 'pending',await digest(state+nonce),now()).first()
     if(!row)return page('Ссылка устарела. Начни вход заново.','This link has expired. Start sign-in again.','',400)
+    const ownerLogin=row.challenge.startsWith('owner:')
+    if(ownerLogin)await stmt(db,'DELETE FROM login WHERE challenge=?',row.challenge).run()
     const code=url.searchParams.get('code')
+    if(ownerLogin&&!code)return adminPage('cancelled',random())
     if(!code)return page('Вход отменён. Можно закрыть вкладку.','Sign-in cancelled. You can close this tab.')
     let stage=en?'Code exchange':'Обмен кода'
     try{
@@ -139,12 +181,19 @@ async function route(req,env){
       stage=en?'Loading your osu! profile':'Загрузка профиля osu!'
       const me=await provider('api/v2/me',{headers:{Authorization:'Bearer '+auth.access_token}})
       if(!Number.isSafeInteger(me.id)||me.id<=0||typeof me.username!=='string')throw Error('identity')
+      if(ownerLogin){
+        if(!enabled||me.id!==owner)return adminPage('denied',random())
+        const key=random(),lifetime=4*3600
+        await stmt(db,'INSERT INTO admin_sessions(hash,owner,expires) VALUES (?,?,?)',await digest('owner/'+key),owner,now()+lifetime).run()
+        return adminRedirect(key,lifetime)
+      }
       stage=en?'Saving the aoi code':'Сохранение кода aoi'
       const pin=String(crypto.getRandomValues(new Uint32Array(1))[0]%100000000).padStart(8,'0')
       await stmt(db,'UPDATE login SET proof=?,uid=?,name=?,expires=? WHERE challenge=?',await digest(row.challenge+pin),me.id,me.username.slice(0,64),now()+180,row.challenge).run()
       const legacy=/(?:^|;\s*)__Host-aoi-legacy=1(?:;|$)/.test(req.headers.get('Cookie')||'')
       return page('Подтверди вход в плеере','Confirm sign-in in aoi',pin,200,'',legacy)
     }catch(error){
+      if(ownerLogin)return adminPage('error',random())
       const status=error instanceof ProviderError?error.status:0
       const reason=status?' · HTTP '+status:error?.name==='TimeoutError'?(en?' · timed out':' · время ожидания истекло'):''
       const retry=en?(status===429?'Wait a minute and sign in again from the player.':'Restart sign-in from the player.'):
@@ -200,6 +249,8 @@ async function route(req,env){
 export default {
   async fetch(req,env){try{return await route(req,env)}catch{return fail(503,'unavailable')}},
   async scheduled(_event,env){
-    await env.DB.batch(['login','sessions'].map(t=>stmt(env.DB,'DELETE FROM '+t+' WHERE expires<=?',now())))
+    const db=env.DB
+    await db.batch([...['login','sessions','admin_sessions'].map(t=>stmt(db,'DELETE FROM '+t+' WHERE expires<=?',now())),
+      stmt(db,'DELETE FROM usage_daily WHERE day<?',dayAt(now())-89)])
   }
 }

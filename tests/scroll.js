@@ -10,7 +10,10 @@
  try{
   if(localStorage.aoiActive)throw Error('QA not isolated');
   player.muted=true;
+  const began=performance.now();
+  for(let i=0;i<600&&!current;i++)await sleep(50);
   await wait(()=>current&&version&&!loading);
+  await log(['library-ready',Math.round(performance.now()-began),rows.length]);
   await sleep(600);
   shuffle=false;scope=null;onlyFav=false;filter();scrollEl.scrollTop=0;render(true);
   const a=shown.findIndex((t,i)=>t.hasAudio&&shown[i+1]?.hasAudio);

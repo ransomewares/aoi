@@ -70,6 +70,8 @@ Drag the cover to adjust the crop. The player remembers it for that background. 
 
 Signing in is optional. Your aoi profile syncs favorites, personal playlists, theme and cover style. Install the matching beatmaps on each computer. Audio, local paths and listening history stay on your device.
 
+**Usage statistics are off by default.** If you opt in, aoi sends a random installation ID, version, playback status and total listening seconds for the current UTC day. Daily reports are kept for up to 90 days, separately from accounts. Turn off **Settings → General → Share aoi usage statistics** to stop reporting and clear the installation ID.
+
 </details>
 
 <details>

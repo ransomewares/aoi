@@ -13,6 +13,8 @@ const history = readReleases(readFileSync('CHANGELOG.md', 'utf8'), latest, relea
 const out = 'site/_site'
 mkdirSync(join(out, 'assets'), { recursive: true })
 mkdirSync(join(out, 'en'), { recursive: true })
+mkdirSync(join(out, 'admin'), { recursive: true })
+copyFileSync('site/admin.html',join(out,'admin','index.html'))
 const asset = path => join(out, 'assets', path)
 for (const name of ['style.css', 'site.js', 'flower.svg', 'afterglow.webp', 'afterglow.mp3',
   'manrope-latin.woff2', 'manrope-cyrillic.woff2', 'OFL.txt']) {

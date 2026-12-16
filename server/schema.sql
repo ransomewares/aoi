@@ -11,3 +11,12 @@ CREATE INDEX IF NOT EXISTS session_user ON sessions(uid);
 CREATE TABLE IF NOT EXISTS profiles (
   uid INTEGER PRIMARY KEY, revision INTEGER NOT NULL, payload TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  hash TEXT PRIMARY KEY, owner INTEGER NOT NULL, expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS usage_daily (
+  instance TEXT NOT NULL, day INTEGER NOT NULL, first_day INTEGER NOT NULL,
+  seen INTEGER NOT NULL, playing INTEGER NOT NULL, seconds INTEGER NOT NULL,
+  version TEXT NOT NULL, PRIMARY KEY(instance,day)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS usage_day ON usage_daily(day);

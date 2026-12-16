@@ -102,6 +102,7 @@ async function publish(){
    const query="SELECT name FROM sqlite_master WHERE type='table' AND name IN ('login','sessions','profiles')"
    const db=JSON.parse(wrangler(['d1','execute',dbName,'--remote','--command',query,'--json',...config],true))
    if(db[0]?.results?.length!==3)throw Error('Схема базы не готова. При следующем запуске выбери N для полной настройки.')
+   wrangler(['d1','execute',dbName,'--remote','--file','schema.sql','--yes',...config])
   }else{
    if(!await yes('Опубликовать Worker aoi-sync и базу aoi-profiles в твоём аккаунте Cloudflare? При повторном запуске код сервера будет обновлён.'))return
    if(!await prepare())return

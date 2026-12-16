@@ -89,13 +89,61 @@ fn settings_file() -> PathBuf {
     }
     local().join("aoi/settings.json")
 }
+// Keep recent artwork hot when the user turns around in a long list.
+// The clock is bumped only on cache hits and insertions, never on disk I/O.
+#[derive(Default)]
+struct ArtworkCache {
+    entries: HashMap<PathBuf, (u64, Vec<u8>)>,
+    clock: u64,
+}
+impl ArtworkCache {
+    fn get(&mut self, key: &Path) -> Option<Vec<u8>> {
+        let (used, jpeg) = self.entries.get_mut(key)?;
+        self.clock += 1;
+        *used = self.clock;
+        Some(jpeg.clone())
+    }
+
+    fn add(&mut self, key: &Path, jpeg: &[u8]) {
+        if self.entries.contains_key(key) {
+            return;
+        }
+        if self.entries.len() >= 380 {
+            let oldest = self
+                .entries
+                .iter()
+                .min_by_key(|(_, entry)| entry.0)
+                .map(|(path, _)| path.clone())
+                .unwrap();
+            self.entries.remove(&oldest);
+        }
+        self.clock += 1;
+        self.entries
+            .insert(key.to_owned(), (self.clock, jpeg.to_vec()));
+    }
+}
+
+#[test]
+fn recently_seen_thumbnails_survive_scroll_reversal() {
+    let mut cache = ArtworkCache::default();
+    for i in 0..380 {
+        cache.add(Path::new(&i.to_string()), &[1, 2]);
+    }
+    let first = Path::new("0");
+    assert!(cache.get(first).is_some());
+    cache.add(Path::new("380"), &[3]);
+    cache.add(Path::new("380"), &[3]);
+    assert_eq!(cache.entries.len(), 380);
+    assert_eq!(cache.get(first), Some(vec![1, 2]));
+    assert_eq!(cache.get(Path::new("1")), None);
+}
 struct Index {
     cat: Catalog,
     bytes: Vec<u8>,
     source: Source,
     stamp: Vec<Option<SystemTime>>,
     version: u32,
-    thumbs: Mutex<HashMap<PathBuf, Vec<u8>>>,
+    thumbs: Mutex<ArtworkCache>,
 }
 pub struct Library {
     cfg: Mutex<Settings>,
@@ -505,15 +553,10 @@ impl Library {
                     .context("Нет фона")?;
                 if kind == "thumb" {
                     if let Some(b) = idx.thumbs.lock().unwrap().get(&p.path) {
-                        return Ok(("image/jpeg", b.clone()));
+                        return Ok(("image/jpeg", b));
                     }
                     let data = media::jpeg(&p.path, 168, 108, true, 82)?;
-                    let mut cache = idx.thumbs.lock().unwrap();
-                    if cache.len() >= 380 {
-                        let k = cache.keys().next().cloned().unwrap();
-                        cache.remove(&k);
-                    }
-                    cache.insert(p.path.clone(), data.clone());
+                    idx.thumbs.lock().unwrap().add(&p.path, &data);
                     Ok(("image/jpeg", data))
                 } else {
                     ensure!(

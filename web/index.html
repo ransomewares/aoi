@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css"><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="panorama.css"><link rel="stylesheet" href="updates.css"><link rel="stylesheet" href="listening.css"><link rel="stylesheet" href="playback.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="launch.css"><link rel="stylesheet" href="scene.css"><link rel="stylesheet" href="light.css">
 <script defer src="stretch.js"></script><script defer src="locale.js"></script><script defer src="search.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="marks.js"></script><script defer src="sequence.js"></script><script defer src="player.js"></script><script defer src="window.js"></script><script defer src="sync.js"></script><script defer src="cloud.js"></script><script defer src="connect.js"></script><script defer src="transitions.js"></script><script defer src="design.js"></script><script defer src="updates.js"></script><script defer src="listening.js"></script><script defer src="cards.js"></script><script defer src="journal.js"></script><script defer src="wrapped.js"></script><script defer src="organize.js"></script><script defer src="launch.js"></script><script defer src="scene.js"></script><script defer src="catalog.js"></script><script defer src="light.js"></script></head>
 <body class="boot">
+<script defer src="usage.js"></script>
 <div id="roomLight" aria-hidden="true"><div></div><div></div></div>
 <header data-tauri-drag-region>
  <div class="brand" data-tauri-drag-region><button class="brandMark" title="Оформление"></button>aoi</div>
@@ -212,6 +213,7 @@
 <label class="setting">При сворачивании скрывать окно в трей<input type="checkbox" id="tray"></label>
 <label class="setting">Плавные анимации<input type="checkbox" id="animateUI"></label>
 <label class="setting"><span>Подсказки с osu!<small>Если совпадений мало, отправлять текст поиска через сервер aoi в osu!</small></span><input type="checkbox" id="onlineSearch"></label>
+<label class="setting"><span>Делиться статистикой aoi<small>Случайный ID установки, версия, статус плеера и время прослушивания за день. Без профиля и названий треков. Хранение до 90 дней.</small></span><input type="checkbox" id="shareUsage" autocomplete="off"></label>
 <label class="setting"><span>Аппаратное ускорение<small>После перезапуска · плавнее анимации, выше расход памяти</small></span><input type="checkbox" id="hardware" disabled></label></section>
  <section id="soundPage" hidden>
   <label class="setting"><span>Умное перемешивание<small>Реже повторять исполнителей и недавние треки</small></span><input type="checkbox" id="smart"></label>
@@ -239,7 +241,7 @@
  <div class="path row"><span class="grow" id="source"></span><button class="plain" id="changeSource">Изменить</button></div>
  <div class="row"><p id="sourceInfo" class="grow"></p><button id="auto" class="plain">Выбрать другую</button></div>
  </section>
- <div class="footnote row"><span id="appVersion">aoi 4.1.0</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
+ <div class="footnote row"><span id="appVersion">aoi 4.2.0</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
 </dialog>
 <dialog id="wrapped" aria-labelledby="wrappedHeading">
  <div class="row bar"><h2 class="grow" id="wrappedHeading">aoi Wrapped</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
@@ -292,5 +294,11 @@
 </dialog>
 <div id="task" class="pop" hidden><div class="grow"><strong id="job"></strong><div class="meter"><div id="jobProgress"></div></div></div><button class="plain" id="cancel">Отменить</button></div>
 <div id="toast" class="pop" hidden role="status"><span id="notice"></span><div class="grow" id="feedback"></div><button class="plain" id="undoLibrary" data-icon="undo" hidden>Вернуть</button><button class="plain" id="reveal">Мои файлы</button><button class="icon" id="dismiss" data-icon="close" title="Закрыть"></button></div>
+<aside id="usageNotice" role="region" aria-labelledby="usageHeading" hidden>
+ <strong id="usageHeading">Помочь узнать аудиторию aoi?</strong>
+ <p>Разрешить отправку статистики в aoi? Случайный ID установки, версия, статус плеера и время прослушивания за день. Без профиля и названий треков. Хранение до 90 дней.</p>
+ <small>Выбор можно изменить в настройках.</small>
+ <div class="row"><button id="usageDecline">Не отправлять</button><button id="usageAllow">Разрешить</button></div>
+</aside>
 <audio id="audio" preload="metadata" crossorigin="anonymous"></audio>
 </body></html>

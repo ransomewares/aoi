@@ -182,7 +182,7 @@ function thumbnail(t,index=0){
 }
 // One row owns one set of event handlers. Rebinding changes only the track and its data.
 const freeRows=[],visible=new Map();
-let rh=76;
+let rh=76,renderedFrom=-1,renderedTo=-1;
 function releaseThumb(img){
  if(!img)return;
  observer.unobserve(img);pendingThumbs.delete(img);img.remove()
@@ -256,12 +256,15 @@ function attachThumb(row){
 function render(reset=false){
  const list=$('list'),viewport=scrollEl.clientHeight;
  // ResizeObserver rebinds this small window of rows when the library becomes visible.
- if(!viewport&&focusMode)return;
+ if(!viewport&&focusMode){if(reset)renderedFrom=-1;return}
  const height=reset?parseInt(getComputedStyle(document.documentElement).getPropertyValue('--rh')):rh;
  if(reset){rh=height;list.style.height=(shown.length*rh)+'px'}
  const y=scrollEl.scrollTop;
  const start=viewport?Math.max(0,Math.floor(y/rh)-2):0;
  const end=viewport?Math.min(shown.length,Math.ceil((y+viewport)/rh)+2):0;
+ if(!reset&&renderedFrom===start&&renderedTo===end)return;
+ if(renderedFrom===-1)reset=true;
+ renderedFrom=start;renderedTo=end;
  for(const [i,row] of visible)if(i<start||i>=end){discardRow(row);visible.delete(i)}
  const batch=document.createDocumentFragment();
  for(let i=start;i<end;i++){
@@ -271,7 +274,11 @@ function render(reset=false){
   bindTrack(row,shown[i],i);visible.set(i,row);batch.append(row)
  }
  if(batch.childElementCount)list.append(batch);
- if(typeof scheduleTimes==='function')scheduleTimes()
+ if(typeof scheduleTimes==='function')scheduleTimes();
+ if(searchCursor>=0){
+  if(visible.has(searchCursor))$('query').setAttribute('aria-activedescendant','result-'+searchCursor);
+  else $('query').removeAttribute('aria-activedescendant')
+ }
 }
 scrollEl.onscroll=()=>{
  const now=performance.now(),y=scrollEl.scrollTop,elapsed=now-lastScroll;
@@ -362,11 +369,12 @@ async function showArt(){
  };
  if(t.scanArt){
   const v=version;artRequest=new AbortController();
-  fetch('http://beats.localhost/art/'+v+'/'+t.id,{signal:artRequest.signal}).then(r=>r.ok?r.json():[]).then(pics=>{
+  fetch('http://beats.localhost/art/'+v+'/'+t.id,{signal:artRequest.signal}).then(r=>r.ok?r.json():null).then(pics=>{
+   if(!Array.isArray(pics))throw Error('Missing artwork index');
    if(v!==version)return;t.pics=pics;t.scanArt=false;
    if(pics.length<=p)artIndex.set(t.id,0);
    if(current===t&&artRevision===rev){showArt();prefs()}
-  }).catch(()=>{if(artRevision===rev){t.scanArt=false;emptyArt()}});
+  }).catch(()=>{if(artRevision===rev)emptyArt()});
   return
  }
  if(!art){emptyArt();return}
@@ -417,8 +425,7 @@ function loadedTrack(){
  if(!ready||!current||!Number.isFinite(player.duration)||!player.duration)return;
  current.duration=player.duration;resumeTrack();
  $('end').textContent=clock(player.duration);$('seek').disabled=false;
- const row=visible.get(shown.indexOf(current));
- if(row){row.querySelector('time').textContent=clock(player.duration);row.querySelector('time').title=tr('Длительность трека')}
+ paintDuration(current)
 };
 onMedia('loadedmetadata',loadedTrack);
 onMedia('play',()=>{if(!player.paused){playing(true);updateMedia(true)}});
@@ -496,8 +503,9 @@ function openDownloads(t){
  prepareMix(target);
  $('exportTrack').append(item(t,true));downloadButtons();$('downloads').showModal();
  if(t.scanArt){
-  fetch('http://beats.localhost/art/'+version+'/'+t.id,{signal:target.abort.signal}).then(r=>r.ok?r.json():[]).then(pics=>{
+  fetch('http://beats.localhost/art/'+version+'/'+t.id,{signal:target.abort.signal}).then(r=>r.ok?r.json():null).then(pics=>{
    if(download!==target||target.version!==version)return;
+   if(!Array.isArray(pics))return;
    t.pics=pics;t.scanArt=false;if(!pics[target.pic])target.pic=0;downloadButtons()
   }).catch(()=>{})
  }
@@ -580,7 +588,10 @@ const connected=window.__TAURI__.event.listen('reply',async e=>{
     $('refresh').classList.remove('spinning');opening.finish();loading=false;document.body.classList.remove('boot');sortRows();restorePlayer(keep);setStage(Boolean(keep&&document.body.classList.contains('stage')));
     window.dispatchEvent(new Event('aoi-ready'));
     if(m.note)notify(m.note,true);
-    else if(version>1||justSelected)notify(tr('Загружено · ')+fmt(rows.filter(t=>t.hasAudio).length)+' '+countName(rows.filter(t=>t.hasAudio).length,[tr('трек'),tr('трека'),tr('треков')])+' · '+fmt(sets.length)+' '+countName(sets.length,[tr('коллекция'),tr('коллекции'),tr('коллекций')]));
+    else if(version>1||justSelected){
+     const tracks=rows.reduce((n,t)=>n+(t.hasAudio?1:0),0);
+     notify(tr('Загружено · ')+fmt(tracks)+' '+countName(tracks,[tr('трек'),tr('трека'),tr('треков')])+' · '+fmt(sets.length)+' '+countName(sets.length,[tr('коллекция'),tr('коллекции'),tr('коллекций')]))
+    }
     justSelected=false;
    }catch(err){failed(tr('Не удалось открыть список. ')+err.message)}
    break;

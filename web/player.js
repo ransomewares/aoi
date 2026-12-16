@@ -5,17 +5,35 @@ let byKey=new Map(),sets=[],scope=null,up=[],before=[],order=[],manual=0,repeat=
 let books=read('books',[]),sessions=read('recent',[]),covers=read('art',{}),addTargets=[],editing,menuTarget;
 var timeTimer;let startAt=0,persistTimer,sleepAt=0,previousRoot;
 const historyList={get name(){return tr('История')},history:true};
+function paintDuration(t){
+ for(const row of visible.values())if(row.song===t){
+  row.ui.time.textContent=clock(t.duration);row.ui.time.title=tr('Длительность трека')
+ }
+}
+let timeJobs=0,timeBatch=0;
 function scheduleTimes(){
  clearTimeout(timeTimer);
+ const epoch=++timeBatch;
  timeTimer=setTimeout(()=>{
-  for(const [i] of visible){
-   const t=shown[i];if(!t||!t.hasAudio||t.duration||t.checking)continue;
-   t.checking=true;
-   fetch('http://beats.localhost/time/'+version+'/'+t.id).then(r=>r.ok?r.json():0).then(length=>{
-    if(!length||t.duration)return;t.duration=length;
-    const time=visible.get(shown.indexOf(t))?.querySelector('time');if(time){time.textContent=clock(length);time.title=tr('Длительность трека')}
-   }).catch(()=>{})
+  const pending=[...visible.values()].map(row=>row.song);
+  function pump(){
+   if(epoch!==timeBatch)return;
+   while(timeJobs<3&&pending.length){
+    const t=pending.shift();
+    if(!t?.hasAudio||t.duration||t.checking||Date.now()<t.timeRetry)continue;
+    t.checking=true;timeJobs++;
+    fetch('http://beats.localhost/time/'+version+'/'+t.id,{signal:AbortSignal.timeout(15000)})
+     .then(r=>r.ok?r.json():0).then(length=>{
+      if(!(length>0)||t.duration)return;
+      t.duration=length;paintDuration(t)
+     }).catch(()=>{}).finally(()=>{
+      if(!t.duration)t.timeRetry=Date.now()+30000;
+      t.checking=false;timeJobs--;
+      if(epoch===timeBatch)pump();else if(!timeJobs&&!timeTimer)scheduleTimes()
+     })
+   }
   }
+  timeTimer=0;pump()
  },320)
 }
 function initLibrary(db){
@@ -47,8 +65,12 @@ function restorePlayer(keep){
  before=same?(prev.before||[]).map(k=>byKey.get(k)).filter(Boolean):[];
  const old=previousRoot===root&&current?.key===keep&&current?current:null;
  if((saved===t||old)&&Array.isArray(prev.up)){
-  up=prev.up.map(k=>byKey.get(k)).filter(Boolean);
-  manual=Math.min(prev.manual||0,up.length);
+  up=[];manual=0;
+  for(let i=0;i<prev.up.length;i++){
+   const song=byKey.get(prev.up[i]);
+   if(!song)continue;
+   up.push(song);if(i<prev.manual)manual++
+  }
   order=(prev.order||[]).map(k=>byKey.get(k)).filter(Boolean)
  }else{resetQueue(t)}
  startAt=saved===t?prev.time||0:0;

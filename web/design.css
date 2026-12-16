@@ -241,6 +241,15 @@ input[type=checkbox]:before{transition:transform .28s var(--ease),background .18
 #prefs #general .setting small{display:block;color:var(--muted);font-size:11px;font-weight:500;line-height:1.35;margin-top:3px}
 #prefs #keys .keyLine{height:31px}
 #prefs .footnote{padding-top:12px}
+#usageNotice{position:fixed;z-index:25;left:var(--pad);bottom:24px;width:min(355px,86vw);padding:19px;border-radius:20px;background:linear-gradient(130deg,var(--wash),transparent),var(--base);border:1px solid var(--stroke);box-shadow:0 12px 46px #0004}
+#usageNotice p{margin:8px 0;color:var(--muted);font-size:12px}
+#usageNotice small{color:var(--muted);font-size:11px}
+#usageNotice .row{margin-top:17px;gap:8px}
+#usageNotice button{flex:1;padding:10px;border-radius:11px;font-size:12px;background:var(--thin);color:var(--fg)}
+#usageNotice button:hover{background:var(--wash);color:var(--pink)}
+#usageNotice #usageAllow{color:var(--pink);background:var(--wash)}
+#usageNotice #usageAllow:hover{box-shadow:inset 0 0 0 1px var(--pink)}
+.compact #usageNotice,body:has(dialog[open],#toast:not([hidden]),#task:not([hidden])) #usageNotice{display:none}
 #prefs .path{min-height:43px}
 #prefs #folders{padding-bottom:10px}
 #prefs #folders .setting{padding:8px 0}

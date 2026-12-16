@@ -32,6 +32,7 @@ export const copy = {
     answers: [
       ['Как добавить свою музыку из osu!?', 'При первом запуске выбери найденную папку игры или укажи её вручную. Для osu!lazer нужна папка с client.realm и files, для osu!stable подойдёт папка игры или Songs. Чтобы обновить медиатеку после установки карт, нажми F5.'],
       ['Нужны интернет или аккаунт osu!?', 'Установленные треки играют офлайн. Если войти через osu!, избранное, плейлисты и оформление синхронизируются между компьютерами. Сами карты остаются на диске. Для подсказок в общем поиске aoi отправляет текст запроса в osu! через свой сервер. Их можно отключить в разделе «Настройки → Основные».'],
+      ['Можно отключить статистику?', 'Отправка выключена по умолчанию. При согласии сервер получает случайный ID установки, версию, состояние плеера и общее время прослушивания за день. Отчёты хранятся отдельно от профиля до 90 дней. В «Настройки → Основные» можно остановить отправку и сбросить ID.'],
       ['Как сохранить трек или фон карты?', 'Нажми правой кнопкой на трек в медиатеке и выбери «Скачать». Можно сохранить MP3 с обложкой, применить эффекты к копии или скачать фон отдельно. Оригиналы останутся в папке osu!.'],
       ['Чем отличаются две версии для Windows?', 'В установщике можно выбрать папку и создать ярлык. Для запуска без установки скачай aoi.exe и открой его из удобной папки. У обеих версий одинаковые функции. Для работы нужны 64-разрядная Windows и Microsoft Edge WebView2.']
     ],
@@ -73,6 +74,7 @@ export const copy = {
     answers: [
       ['How do I add my osu! music?', 'Choose a detected game folder at launch or select it yourself. For osu!lazer, pick the folder with client.realm and files. For osu!stable, select the game folder or Songs. Press F5 to refresh your library after adding beatmaps.'],
       ['Do I need internet access or an osu! account?', 'Local tracks play offline. Sign in with osu! to sync favorites, playlists and appearance across computers. Beatmaps stay on your drive. For search suggestions, aoi sends eligible search text to osu! through its server. Turn off suggestions under Settings → General.'],
+      ['Can I turn off usage statistics?', 'Reporting is off by default. If you opt in, aoi sends a random installation ID, version, playback status and total listening time for the day. Reports are kept separately from profiles for up to 90 days. Switch it off under Settings → General to stop reporting and clear the ID.'],
       ['How do I save audio or artwork?', 'Right-click a track in the library and choose Download. Save an MP3 with cover art, apply effects to a copy, or save the background separately. Your original osu! files stay intact.'],
       ['Which Windows download should I choose?', 'Use setup to choose a folder and add a shortcut. For the portable edition, download aoi.exe and run it from any folder. Both have the same features and require 64-bit Windows with Microsoft Edge WebView2.']
     ],

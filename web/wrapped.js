@@ -8,7 +8,10 @@
   const next={pos:player.currentTime,rate:player.playbackRate,now:performance.now(),token,owner:owner()};
   if(stamp?.token===token&&stamp.owner===next.owner){
    const ms=playbackMillis(stamp,next);
-   if(ms)journal.add(next.owner,dayKey(),current,ms)
+   if(ms){
+    journal.add(next.owner,dayKey(),current,ms);
+    window.aoiPlaybackTime?.(ms)
+   }
   }
   stamp=finish||player.paused||player.ended?null:next;
   if(finish||next.now-lastSave>(lastSave?10000:1800)){lastSave=next.now;journal.flush()}
