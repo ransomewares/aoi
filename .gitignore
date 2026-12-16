@@ -16,6 +16,8 @@ server/address.txt
 *.realm*
 *.exe
 *.mp3
+!site/assets/afterglow.mp3
+/site/_site/
 *.ogg
 *.wav
 *.lrc

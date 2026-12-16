@@ -38,6 +38,20 @@ node scripts/changelog.mjs notes v3.2.0
 4. Запиши изменения в Git, опубликуй коммит и соответствующий тег `vX.Y.Z`. В GitHub Releases прикрепи проверенные `aoi.exe`, `aoi-setup.exe` и файл `SHA256SUMS.txt` с обеими контрольными суммами. Инструкция для [сборки установщика](installer/README.md). Вставь подготовленный текст до публикации, чтобы он сразу попал в уведомления.
 5. Если при публикации описание версии пропущено, задача `release-notes` дополнит его из журнала по тегу. Дополнительные комментарии автора сохраняются. После публикации проверь вкладку Actions, описание и скачивание.
 
+## Сайт
+
+[GitHub Pages](https://ransomewares.github.io/aoi/) получает статические файлы из `site/_site`. Задача Website запускается при изменении сайта, журнала или изображений в main и после успешной публикации описания релиза. Номер последнего выпуска и размеры двух файлов берутся с GitHub. Тексты для обеих языковых версий берутся из разделов опубликованных выпусков в CHANGELOG.md.
+
+Для проверки из корня проекта нужны Node.js и GitHub CLI с доступом к публичному репозиторию.
+
+```powershell
+node --test site/site.test.mjs
+$latest = gh api repos/ransomewares/aoi/releases/latest --jq .tag_name
+node site/build.mjs $latest
+```
+
+Для повторной публикации запусти Website вручную на main. В каталог сайта копируются только файлы из списка в `site/build.mjs`. Обложка и музыкальное демо Afterglow созданы для сайта. Шрифт Manrope распространяется по [SIL OFL](site/assets/OFL.txt).
+
 ## English
 
 Add a short bullet for each change under **В работе** in [CHANGELOG.md](CHANGELOG.md) before committing. For a release, move the completed items into a dated `## X.Y.Z · Title` section with an English summary. Run `node scripts/changelog.mjs notes vX.Y.Z` to preview the exact GitHub release notes. The workflow checks incoming commits and fills missing notes when a release is published.

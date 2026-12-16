@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <b>Русский</b> &nbsp;·&nbsp; <a href="README.en.md">English</a> &nbsp;·&nbsp; <a href="GUIDE.md">Руководство</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">История версий</a>
+  <a href="https://ransomewares.github.io/aoi/">Сайт aoi</a> &nbsp;·&nbsp; <b>Русский</b> &nbsp;·&nbsp; <a href="README.en.md">English</a> &nbsp;·&nbsp; <a href="GUIDE.md">Руководство</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">История версий</a>
 </p>
 
 **aoi** собирает музыку из установленных карт **osu!lazer** и **osu!stable** в один плеер. Выбери папку игры, открой любимую коллекцию и нажми пробел. Слушать можно офлайн, без входа в аккаунт и без второй копии музыки на диске.

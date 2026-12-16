@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <b>English</b> &nbsp;·&nbsp; <a href="README.md">Русский</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a> &nbsp;·&nbsp; <a href="https://github.com/ransomewares/aoi/releases">All releases</a>
+  <a href="https://ransomewares.github.io/aoi/en/">aoi website</a> &nbsp;·&nbsp; <b>English</b> &nbsp;·&nbsp; <a href="README.md">Русский</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a> &nbsp;·&nbsp; <a href="https://github.com/ransomewares/aoi/releases">All releases</a>
 </p>
 
 **aoi** turns the beatmaps you already have in **osu!lazer** or **osu!stable** into a music library. Pick your osu! folder, open a collection and hit Space. Playback works offline, without an account or a second copy of your songs.
