@@ -10,6 +10,14 @@
 
 ## В работе
 
+<!-- Следующую правку опиши здесь. Для релиза перенеси готовые пункты в раздел с номером версии. -->
+
+## 4.3.0 · Резонанс
+
+*17 декабря 2026*
+
+Сохрани любимый момент, сделай из него клип или позови друзей послушать вместе. Все три действия собраны под кнопкой **✦** рядом с названием песни.
+
 ### Моменты и ссылки
 
 - Нажми **M** во время песни, дай фрагменту имя и возвращайся к нему по звезде над волной. Кнопка **Старт** задаёт своё начало песни. Если маппер выбрал время превью, его тоже можно послушать.
@@ -32,7 +40,18 @@
 - Если osu! временно ограничивает запросы каталога, поиск можно продолжить на сайте игры. Название и исполнитель на странице ссылки доступны и при недоступности каталога.
 - После 4.3.0 увеличиваем последний номер на единицу. Следующая версия — **4.3.1**.
 
-<!-- Следующую правку опиши здесь. Для релиза перенеси готовые пункты в раздел с номером версии. -->
+<details>
+<summary><b>English · Resonance</b></summary>
+
+- **Moments.** Press **M** to save a timestamp. Click a star to jump back, name the moment or make it your starting point. Try the mapper’s preview where available. Your osu! profile syncs moments across computers.
+- **Song links.** Share the current position and effects. Open the link in the installed player, or paste it under **✦ → Moments → Open link** in the portable edition.
+- **Clips.** Render a 5–30 second local video in Vinyl, Cinema, Glass or Minimal. Pick 9:16, 16:9, 1:1 or 21:9 and toggle sound effects and the signature. Find your MP4 or WebM in **My files → Clips**.
+- **Ambient.** Press **F11** for light that reacts to the bass, cover colors and theme. Turn motion off in Appearance or pick Graphite.
+- **Listen Together.** Sign in with osu! and create an invite-only room for up to 12 listeners. Share a queue, pass control, and sync playback, seeking and effects. Each listener uses their own files and volume. Import a missing map to catch up.
+- **Shortcuts and search.** Use **Shift+M** to mute and **Ctrl+M** for the mini player. Open your query on osu! when catalog requests are limited.
+- The next release after 4.3.0 will be **4.3.1**.
+
+</details>
 
 ## 4.2.0 · Ровный ритм
 
