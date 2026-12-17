@@ -99,7 +99,8 @@ function selectSound(t){
  beforeEditing=null;
  const key='trackSound.'+t.key;
  const saved=loadSound(key);
- const reload=!!soundKey||!!saved;
+ const reload=!!soundKey||!!saved||window.aoiSharedSound;
+ window.aoiSharedSound=false;
  soundKey=saved?key:'';
  $('trackOnly').checked=!!saved;
  $('trackOnly').disabled=!t.hasAudio;
@@ -288,6 +289,8 @@ function plotBands(){
  $('eqShade').setAttribute('d',path+' V260 H0Z')
 }
 function updateStudio(persist=true){
+ if(persist&&window.aoiParty?.following)persist=false;
+ if(persist)window.aoiSharedSound=false;
  if(persist){
   try{store[soundKey||'audioFX']=JSON.stringify(fx)}
   catch{notify(tr('Локальное хранилище заполнено.'),true)}

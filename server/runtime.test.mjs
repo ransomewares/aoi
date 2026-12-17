@@ -12,7 +12,8 @@ test('Workers can exchange the authorization code and synchronize a profile',asy
  const calls=[]
  let userId=42
  const mf=new Miniflare(convertV4MiniflareOptions({
-  modules:['worker','insights','admin','dashboard'].map(name=>({type:'ESModule',path:fileURLToPath(new URL('./'+name+'.mjs',import.meta.url))})),
+  modules:['worker','insights','admin','dashboard','rooms','shared'].map(name=>({type:'ESModule',path:fileURLToPath(new URL('./'+name+'.mjs',import.meta.url))})),
+  durableObjects:{ROOMS:{className:'ListeningRoom',useSQLite:true}},
   compatibilityDate:config.compatibility_date,cf:false,host:'127.0.0.1',
   bindings:{OSU_CLIENT_ID:'42',OSU_CLIENT_SECRET:'fixture',AOI_OWNER_ID:'42'},d1Databases:['DB'],
   async outboundService(req){
@@ -88,5 +89,55 @@ test('Workers can exchange the authorization code and synchronize a profile',asy
   assert.equal(reject.headers.get('set-cookie'),null)
   assert.equal((await db.prepare('select count(*) as n from admin_sessions').first()).n,0)
   assert.equal((await db.prepare('select count(*) as n from sessions').first()).n,1)
+  // An old player editing likes must not erase a newer player's moments.
+  const bookmark={id:'a'.repeat(36),name:'Drop',key:'s100',ms:7500,first:true}
+  const profileUrl=origin+'/v1/profile?edition=43'
+  const write=(rev,p)=>mf.dispatchFetch(profileUrl,{method:'PUT',headers:{...headers,'If-Match':String(rev)},body:JSON.stringify(p)})
+  assert.equal((await write(1,{...profile,moments:[bookmark]})).status,200)
+  assert.equal((await write(2,{...profile,moments:[{...bookmark,ms:-100}]})).status,422)
+  assert.equal((await write(2,{...profile,likes:[]})).status,200)
+  assert.deepEqual((await (await mf.dispatchFetch(profileUrl,{headers})).json()).profile.moments,[bookmark])
+  assert.equal((await (await mf.dispatchFetch(origin+'/v1/profile',{headers})).json()).profile.moments,undefined)
+  const guest=randomBytes(32).toString('hex')
+  await db.prepare('INSERT INTO sessions VALUES (?,?,?,?)').bind(createHash('sha256').update(guest).digest('hex'),99,'Visitor',Math.floor(Date.now()/1000)+90).run()
+  const pass=async(bearer,room='')=>(await mf.dispatchFetch(origin+'/v1/rooms',{method:'POST',headers:{...headers,Authorization:'Bearer '+bearer},body:JSON.stringify({room})})).json()
+  const connect=(ticket,source='http://tauri.localhost')=>mf.dispatchFetch(origin+'/v1/listen',{headers:{Origin:source,Upgrade:'websocket','Sec-WebSocket-Protocol':'aoi43, '+ticket}})
+  const host=await pass(token)
+  assert.ok(host.room)
+  assert.equal((await connect(host.ticket,'https://example.com')).status,403)
+  const client=async ticket=>{
+   const res=await connect(ticket)
+   assert.equal(res.status,101,'WebSocket upgrade')
+   const s=res.webSocket,events=[]
+   s.addEventListener('message',e=>events.push(JSON.parse(e.data)));s.accept()
+   const until=async predicate=>{
+    for(let i=0;i<100;i++){
+     const ix=events.findIndex(predicate)
+     if(ix>=0)return events.splice(ix,1)[0]
+     await new Promise(resolve=>setTimeout(resolve,10))
+    }
+    throw Error('missing event '+predicate+' '+JSON.stringify(events))
+   }
+   return {s,events,until,send:m=>s.send(JSON.stringify(m))}
+  }
+  const a=await client(host.ticket)
+  assert.equal((await connect(host.ticket)).status,401)
+  assert.equal((await a.until(m=>m.type==='members')).host,id)
+  const b=await client((await pass(guest,host.room)).ticket)
+  assert.equal((await b.until(m=>m.type==='members')).members.length,2)
+  const track={id:1234,key:'s1234'}
+  const change={type:'state',track,next:[track],at:3.5,fx:'2',playing:true}
+  b.send(change);a.send({...change,private:'strip'})
+  assert.deepEqual(await b.until(m=>m.type==='state'),change)
+  b.send({type:'add',track})
+  assert.deepEqual((await a.until(m=>m.type==='add')).track,track)
+  assert.ok(!a.events.some(m=>m.type==='state'))
+  a.send({type:'pass',uid:99})
+  await b.until(m=>m.type==='members'&&m.host===99)
+  b.send({...change,playing:false,at:11})
+  assert.equal((await a.until(m=>m.type==='state'&&!m.playing)).at,11)
+  b.s.close(1000)
+  await a.until(m=>m.type==='members'&&m.host===id&&m.members.length===1)
+  a.s.close(1000)
  }finally{await mf.dispose()}
 })

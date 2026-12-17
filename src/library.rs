@@ -6,6 +6,75 @@ use std::io::Write;
 use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime};
 
+#[tauri::command]
+pub async fn clip_audio(
+    app: AppHandle,
+    version: u32,
+    id: usize,
+    start: f64,
+    seconds: u32,
+    mix: media::Mix,
+) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let idx = app
+            .state::<Library>()
+            .index()
+            .filter(|v| v.version == version)
+            .ok_or("Library changed")?;
+        let track = idx
+            .cat
+            .tracks
+            .get(id)
+            .filter(|t| t.has_audio)
+            .ok_or("Audio")?;
+        media::clip(&track.audio, start, seconds, &mix)
+            .map(tauri::ipc::Response::new)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn write_clip(lib: &Library, bytes: &[u8]) -> Result<String> {
+    ensure!(
+        (1024..=64 * 1024 * 1024).contains(&bytes.len()),
+        "Video length"
+    );
+    let ext = if &bytes[4..8] == b"ftyp" {
+        "mp4"
+    } else {
+        ensure!(bytes.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]), "Video format");
+        "webm"
+    };
+    let folder = lib.cfg().folder.join("Clips");
+    lib.check(&folder)?;
+    fs::create_dir_all(&folder)?;
+    lib.check(&folder)?;
+    let mut temp = tempfile::NamedTempFile::new_in(&folder)?;
+    temp.write_all(bytes)?;
+    let stamp = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)?
+        .as_millis();
+    let name = format!("aoi-{stamp}.{ext}");
+    temp.persist_noclobber(folder.join(&name))?;
+    Ok(name)
+}
+
+#[tauri::command]
+pub async fn save_clip(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("Raw video required".into());
+    };
+    if data.len() > 64 * 1024 * 1024 {
+        return Err("Video too large".into());
+    }
+    let bytes = data.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        write_clip(&app.state::<Library>(), &bytes).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
 fn write_card(lib: &Library, data: &str, title: &str) -> Result<()> {
     use base64::{engine::general_purpose::STANDARD, Engine};
     ensure!(data.len() < 16_000_000, "Card too large");

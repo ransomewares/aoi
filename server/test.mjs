@@ -97,6 +97,22 @@ assert.deepEqual(merged.likes.sort(),['s1','s777','s99'])
 assert.equal(merged.shape,'fit')
 assert.equal(merged.theme,'sea')
 console.log('PASS: merged concurrent offline changes and removals')
+const saved={id:'a'.repeat(36),name:'Drop',key:'s100',ms:7000,first:false}
+const secondPin={...saved,id:'b'.repeat(36),ms:29000,first:true}
+const pinned={...profile,moments:[saved]}
+const mixed=aoiMerge(pinned,{...pinned,moments:[{...saved,name:'Edited'}]},{...pinned,moments:[saved,secondPin]})
+assert.deepEqual(mixed.moments,[{...saved,name:'Edited'},secondPin])
+assert.deepEqual(aoiMerge(pinned,pinned,{...profile,moments:[]}).moments,[])
+const {sharePage}=await import('./shared.mjs')
+const preview=await sharePage(new URL(host+'/song/42?t=83.5&fx=2'),true,{id:42,title:'Song <script>',artist:'A & B'}).text()
+assert.ok(preview.includes('Song &lt;script&gt; · A &amp; B'))
+assert.ok(preview.includes('aoi://song/42?t=83.5&amp;fx=2'))
+assert.ok(preview.includes('Nightcore')&&preview.includes('1:23'))
+assert.ok(!preview.includes('Song <script>'))
+const offlinePage=await sharePage(new URL(host+'/song/42?t=83.5&fx=2&v=m321&title=%3Cimg%3E&artist=A%26B'),true).text()
+assert.ok(offlinePage.includes('&lt;img&gt; · A&amp;B'))
+assert.ok(offlinePage.includes('aoi://song/42?t=83.5&amp;fx=2&amp;v=m321'))
+assert.ok((await (await run('/listen','GET')).text()).includes('aoi://room/'))
 
 // This models data size and separation, not the throughput of a hosted service.
 if(process.argv.includes('--profiles')){

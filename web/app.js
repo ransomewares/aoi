@@ -49,11 +49,11 @@ const ico=name=>'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path '+(
 $$('[data-icon]').forEach(n=>n.insertAdjacentHTML('afterbegin',ico(n.dataset.icon)));
 const post=(type,data={})=>window.__TAURI__.core.invoke('message',{msg:{type,language,...data}}).catch(e=>notify(String(e),true));
 const on=(id,fn)=>$(id).onclick=fn;
-const perUser=new Set(['favs','books','theme','shape','syncState','recent','art','pos','framing']);
+const perUser=new Set(['favs','books','theme','shape','syncState','recent','art','pos','framing','moments']);
 const storageKey=k=>perUser.has(k)&&localStorage.aoiActive?'user.'+localStorage.aoiActive+'.'+k:k;
 const store=new Proxy({},{
  get:(_,k)=>localStorage[storageKey(k)],
- set:(_,k,v)=>{localStorage.setItem(storageKey(k),String(v));if(['favs','books','theme','shape'].includes(k))window.aoiChanged?.();return true}
+ set:(_,k,v)=>{localStorage.setItem(storageKey(k),String(v));if(['favs','books','theme','shape','moments'].includes(k))window.aoiChanged?.();return true}
 }), scrollEl=$('scroll');
 const decks=[$('audio'),new Audio()];
 decks[1].crossOrigin='anonymous';decks[1].preload='metadata';
@@ -72,7 +72,7 @@ let fav=new Set(JSON.parse(store.favs||'[]')),sort=store.sort||'played',cover=st
 let toastTimer,searchCursor=-1;
 function notify(msg,error=false,show=false){
  $('undoLibrary').hidden=true;$('undoLibrary').onclick=null;
- const toast=$('toast'),parent=document.querySelector('dialog[open]')||document.body;
+ const toast=$('toast'),parent=$('resonance').open?$('resonance'):document.querySelector('dialog[open]')||document.body;
  parent.append(toast);$('feedback').textContent=localError(msg);$('reveal').hidden=!show;
  $('notice').innerHTML=ico(error?'alert':'check');$('notice').className=error?'bad':'';
  toast.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.hidden=true,error?9500:5200);
@@ -321,6 +321,7 @@ function paintActive(){
  }
 }
 function pick(t,autoplay=false,why='direct',handoff=null){
+ if(why==='direct'&&window.aoiParty?.blocked())return;
  if(t)prepareQueue(t,why);
  const now=performance.now(),rapid=!handoff&&now-lastPick<360;
  lastPick=now;
@@ -442,7 +443,7 @@ function playNow(){
  const n=token;
  if(ready)player.play().catch(e=>{if(n===token&&e.name!=='AbortError'){wantPlay=false;notify(tr('Не удалось включить трек.'),true)}})
 }
-function toggle(){if(!player.paused||wantPlay&&(!ready||player.readyState<2)){player.pause();wantPlay=false;parkAudio()}else playNow()}
+function toggle(){if(window.aoiParty?.blocked())return;if(!player.paused||wantPlay&&(!ready||player.readyState<2)){player.pause();wantPlay=false;parkAudio()}else playNow()}
 on('prev',()=>move(-1));on('next',()=>move(1));on('play',toggle);
 $('seek').oninput=()=>{bar('seek');if(player.duration)player.currentTime=player.duration*$('seek').value/1000};
 $('volume').value=store.vol??35;
@@ -467,7 +468,7 @@ document.addEventListener('keydown',e=>{
  if(e.ctrlKey&&e.code==='KeyK'){e.preventDefault();setStage(false);$('query').focus();$('query').select();return}
  if(e.target===$('query')){searchKey(e);return}
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle()}
- if(e.code==='KeyM'&&!e.ctrlKey&&!e.altKey&&!e.repeat)$('mute').click();
+ if(e.code==='KeyM'&&!e.ctrlKey&&!e.altKey&&!e.repeat)e.shiftKey?$('mute').click():window.aoiMoments.add();
  if(['Equal','Minus','NumpadAdd','NumpadSubtract'].includes(e.code)){
   e.preventDefault();$('volume').value=+$('volume').value+(['Equal','NumpadAdd'].includes(e.code)?5:-5);volume()
  }
@@ -556,6 +557,7 @@ function failed(msg){
 const connected=window.__TAURI__.event.listen('reply',async e=>{
  const m=e.payload;
  switch(m.type){
+  case 'deepLink':window.aoiMoments?.openLink(m.url);break;
   case 'toggle':if(!loading)toggle();break;
   case 'previous':if(!loading)move(-1,true);break;
   case 'next':if(!loading)move(1,true);break;

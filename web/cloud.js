@@ -57,7 +57,7 @@
  function mapAll(keys){return [...new Set(keys.map(remoteKey).filter(Boolean))]}
  function pack(){
   return {likes:mapAll([...fav]),books:books.map(b=>({id:b.id||(b.id=crypto.randomUUID()),name:b.name,keys:mapAll(b.keys)})),
-   theme:store.theme||'rose',shape:store.shape||'wide'}
+   moments:read('moments',[]),theme:store.theme||'rose',shape:store.shape||'wide'}
  }
  function apply(p){
   if(!p)return;
@@ -75,6 +75,7 @@
    }
    aliases=remember;
    write('books',books);write('favs',[...fav]);
+   write('moments',p.moments||[]);window.aoiMoments?.refresh();
    store.theme=Object.hasOwn(themes,p.theme)?p.theme:'rose';store.shape=['wide','album','fit','vinyl'].includes(p.shape)?p.shape:'wide';
    write('syncState',{base,revision,aliases});
    themeApply();paintHeart();libraryTitle();if(!loading&&rows.length)filter(true);
@@ -99,7 +100,8 @@
   if(!res.ok)throw Error(tr('Сервер не принял запрос (')+res.status+tr('). Данные на устройстве сохранены.'));
   return await res.json()
  }
- const api=(method='GET',data=null,rev=null)=>call(user.server,'/v1/profile',method,data,user.token,rev);
+ const api=(method='GET',data=null,rev=null)=>call(user.server,'/v1/profile?edition=43',method,data,user.token,rev);
+ window.aoiRoomTicket=room=>user?.server===defaultHost?call(defaultHost,'/v1/rooms','POST',{room},user.token):null;
  function later(ms=16000){clearTimeout(timer);timer=setTimeout(()=>sync(),ms)}
  window.aoiChanged=()=>{
   if(incoming||!user)return;
@@ -167,7 +169,7 @@
    await invoke('remember',account);
    verifier='';$('finishForm').hidden=true;$('pin').value='';
    user=account;localStorage.aoiHost=loginHost;switchUser(id);
-   if(guest&&!base)apply(aoiMerge(null,guest,pack().likes.length||books.length?pack():null));
+   if(guest&&!base)apply(aoiMerge(null,guest,pack().likes.length||books.length||read('moments',[]).length?pack():null));
    await sync()
   }catch(err){out(err.message||String(err))}finally{$('acceptPin').disabled=false}
  };

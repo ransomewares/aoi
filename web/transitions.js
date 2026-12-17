@@ -129,6 +129,7 @@ const transitions=(()=>{
   cleanup=setTimeout(finishFade,Math.ceil(job.length*1000)+40)
  }
  function eligible(){
+  if(window.aoiParty?.active)return false;
   return ready&&graph&&!loading&&!player.paused&&!player.ended&&!player.seeking&&
    Number.isFinite(player.duration)&&loopA===null&&!exportView()
  }
@@ -195,6 +196,7 @@ const transitions=(()=>{
   if(!pending){
    const cycle=!up.length&&repeat===1?(shuffle?randomized(order):order.slice()):null;
    const song=cycle?.[0]||up[0];
+   if(window.aoiMoments?.startOf(song)>0)return;
    if(!song?.hasAudio||song===current||failedKey===song.key)return;
    prepare(song,cycle)
   }

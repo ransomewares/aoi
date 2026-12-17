@@ -1,0 +1,72 @@
+/* One entry point, kept accessible at every library width. */
+.momentStar svg{width:22px;height:22px}
+.momentStar.lit,.momentStar:hover,.pinPoint{color:var(--pink)}
+.momentStar.lit svg{fill:color-mix(in srgb,currentColor 22%,transparent)}
+.compact :is(.momentStar,.pinRail,#resPresence){display:none}
+.pinRail{position:absolute;inset:0;pointer-events:none}
+.pinRail button.pinPoint{position:absolute;top:-9px;translate:-50%;width:18px;height:18px;pointer-events:auto;color:var(--pink);padding:1px;background:none}
+.pinPoint svg{width:16px;height:16px;fill:currentColor;filter:drop-shadow(0 1px 3px #15111a66)}
+.pinPoint:hover{scale:1.2}
+#resonance{width:min(568px,92vw);max-height:92vh;overflow:auto;--plate:color-mix(in srgb,var(--fg) 5%,transparent);padding:23px 26px}
+#resonance .bar{margin-bottom:13px}
+#resonance .choices{margin:0 0 18px;display:flex}
+#resonance .chosen,#resonance .pinRow [aria-pressed=true]{color:var(--pink);background:var(--wash)}
+#resonance .choices button{min-width:0}
+#resonance .row:not(.bar,.choices){gap:7px;flex-wrap:wrap}
+#resonance .plain{font-size:13px;min-height:34px;padding:0 10px}
+#resonance .mini{font-size:13px;height:39px}
+#resonance .resHint{color:var(--muted);font-size:13px;line-height:1.6;margin:11px 0}
+#resonance input:not([type=checkbox],[type=range]),#resonance select{
+ background:var(--plate);border:1px solid transparent;color:inherit;padding:8px 10px;min-width:0;font:inherit;border-radius:10px;font-size:13px
+}
+#resonance select option{background:var(--surface);color:var(--fg)}
+#resonance input:not([type=range]):focus,#resonance select:focus{outline:1px solid var(--pink)}
+#momentTrack{font-weight:770;letter-spacing:-.3px;font-size:16px;overflow-wrap:anywhere;margin:8px 0 14px}
+#pins{margin:16px 0;max-height:31vh;overflow:auto}
+.pinRow{padding:4px 0}
+#resonance .pinRow :is(.icon,.plain){height:32px;min-height:32px;font-size:12px}
+#resonance .pinRow .icon{width:29px}
+#resonance .pinRow input{background:none}
+#resonance .pinRow input:hover{background:var(--plate)}
+.pinRow svg.i{width:16px;height:16px}
+.pinRow button:first-child{color:var(--pink);font-variant-numeric:tabular-nums}
+.linkActions{border-top:1px solid var(--stroke);padding-top:12px;justify-content:space-between}
+.linkInput{margin-top:12px}
+#resPresence{display:inline-flex;gap:0;color:var(--pink);font-size:11px;padding-right:6px}
+.peerAvatar{display:grid;place-items:center;overflow:hidden;border-radius:50%;width:32px;height:32px;background:var(--wash);color:var(--pink);flex:none}
+.peerAvatar img{width:100%;height:100%;object-fit:cover}
+#resPresence .peerAvatar{width:21px;height:21px;box-shadow:0 0 0 2px var(--base);margin-right:-5px}
+#resPresence span:last-child{margin-left:11px}
+.peerList,.roomQueue{max-height:24vh;overflow:auto}
+.peerList{margin-bottom:13px}
+.roomArt{margin-bottom:18px;height:90px;display:flex;align-items:center;justify-content:center;gap:4px;position:relative;background:radial-gradient(ellipse at 38% 30%,var(--wash),transparent),var(--plate);border-radius:16px;overflow:hidden}
+.roomArt i{display:block;width:4px;flex-shrink:0;border-radius:4px;background:var(--pink);opacity:.43}
+.roomArt span{position:absolute;display:flex}
+.roomArt svg.i{height:44px;width:44px;padding:10px;border-radius:50%;background:var(--pink);color:var(--base);box-shadow:0 6px 15px #16121b24}
+.roomArt svg.i+svg.i{margin-left:-7px;background:var(--surface);color:var(--pink);box-shadow:0 0 0 2px var(--pink)}
+.roomArt~p:last-of-type{font-size:12px!important;margin-bottom:18px!important}
+.peer{padding:7px 0;border-bottom:1px solid var(--stroke)}
+.peer b{color:var(--pink);font-size:12px}
+.resHeading{font-size:17px;letter-spacing:-.3px}
+.roomQueue{margin:8px 0;padding:0;counter-reset:song;line-height:2;font-size:13px}
+.roomQueue li:before{content:counter(song,decimal-leading-zero);counter-increment:song;margin-right:13px;color:var(--muted)}
+.inAudience :is(#prev,#play,#next,#seek,#fx,#eq,#cinemaPlay,#cinemaNext,#cinemaPrev,#cinemaSeek){cursor:default;pointer-events:none}
+.inAudience :is(#prev,#play,#next,#fx,#eq,#cinemaPlay,#cinemaNext,#cinemaPrev){opacity:.52}
+.clipPreview{height:clamp(120px,30vh,294px);border-radius:15px;overflow:hidden;background:#0a0911;display:grid;place-items:center}
+#clipScreen{max-width:100%;height:100%;max-height:clamp(120px,30vh,294px);object-fit:contain}
+#clipForm{border:0;min-width:0;margin:13px 0;padding:0}
+#clipForm .row{margin-bottom:10px;font-size:12px}
+#clipForm .row>label:first-child{width:93px}
+#clipForm label{display:flex;align-items:center;gap:4px}
+#clipForm :is(input[type=checkbox],select){accent-color:var(--pink);cursor:pointer}
+#clipForm output{min-width:52px;font-variant-numeric:tabular-nums}
+#clipStatus{font-size:12px;color:var(--muted)}
+#moments>.mini{margin:12px 0}
+#sky{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#immersion:not(.analog) #sky{z-index:1}
+#immersion .cinemaTop,#immersion .cinemaBottom{z-index:2}
+#immersion.live #turntable{transition:transform .65s cubic-bezier(.2,.6,.35,1);transform:translate3d(var(--mx,0),var(--my,0),0) scale(1.025)}
+#immersion.live.analog #turntable{transform:perspective(1550px) rotateY(var(--ry,0)) rotateX(var(--rx,0))}
+#immersion.live.analog #cinemaDisc::after{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(from var(--ry,0deg),transparent 13%,#fff3 16%,transparent 23% 64%,#fff2 67%,transparent 75%);pointer-events:none}
+#immersion:not(.live) #cinemaArt img{animation:none}
+@media (max-width:530px){#resonance{padding:17px}#resonance .pinRow input{flex-basis:100%}}

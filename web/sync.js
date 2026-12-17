@@ -17,7 +17,17 @@ globalThis.aoiMerge=(base,local,remote)=>{
   if(same(old,there)||!there||!here){if(here)books.push(here);continue}
   books.push({id,name:here.name===old?.name?there.name:here.name,keys:mergeSet(old?.keys||[],here.keys,there.keys)})
  }
+ const pins=p=>new Map((p.moments||[]).map(m=>[m.id,m]));
+ const old=pins(prev),here=pins(local),there=pins(remote),moments=[],starts=new Set();
+ for(const id of new Set([...here.keys(),...there.keys()])){
+  const m=same(here.get(id),old.get(id))?there.get(id):here.get(id);
+  if(!m)continue;
+  const first=m.first&&!starts.has(m.key);
+  if(first)starts.add(m.key);
+  moments.push({...m,first})
+ }
  return {likes:mergeSet(prev.likes,local.likes,remote.likes),books,
+   ...(local.moments||remote.moments?{moments}:{}),
    theme:!base||local.theme===prev.theme?remote.theme:local.theme,
    shape:!base||local.shape===prev.shape?remote.shape:local.shape}
 }

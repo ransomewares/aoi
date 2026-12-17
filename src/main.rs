@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 mod desktop;
 mod library;
+mod links;
 mod presence;
 mod streaming;
 use anyhow::{bail, ensure, Context, Result};
@@ -284,7 +285,12 @@ fn main() {
         );
     }));
     let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| restore(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            restore(app);
+            if let Some(url) = links::incoming(args) {
+                reply(app, json!({"type":"deepLink","url":url}));
+            }
+        }))
         .plugin(
             tauri::plugin::Builder::<tauri::Wry>::new("preferences")
                 .js_init_script(desktop::import())
@@ -330,13 +336,17 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             message,
+            links::launch_link,
             export_files,
             desktop::account,
             desktop::hardware,
             presence::discord,
             immersive,
             library::save_card,
+            library::clip_audio,
+            library::save_clip,
             desktop::open_update,
+            desktop::open_search,
             desktop::open_beatmap
         ])
         .on_window_event(|w, event| match event {

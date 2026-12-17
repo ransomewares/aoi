@@ -1,6 +1,8 @@
 // aoi — osu! authorization gateway. Never forward provider access tokens to the player.
 import {dayAt,validReport,record,snapshot} from './insights.mjs'
 import {adminPage} from './admin.mjs'
+import {sharePage} from './shared.mjs'
+export {ListeningRoom} from './rooms.mjs'
 const enc = new TextEncoder()
 const hex = b => Array.from(new Uint8Array(b), v => v.toString(16).padStart(2,'0')).join('')
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)))
@@ -48,7 +50,12 @@ async function body(req,limit=2048){
 function valid(p){
   const key=k=>typeof k==='string'&&/^[smh][0-9a-f]{1,64}$/.test(k)
   const list=a=>Array.isArray(a)&&a.length<=15000&&a.every(key)
-  return p && Object.keys(p).every(k=>['likes','books','theme','shape'].includes(k))
+  return p && Object.keys(p).every(k=>['likes','books','theme','shape','moments'].includes(k))
+    && (p.moments===undefined||(Array.isArray(p.moments)&&p.moments.length<=600
+      && p.moments.every(m=>m&&Object.keys(m).every(k=>['id','key','ms','name','first'].includes(k))
+        &&typeof m.id==='string'&&/^[a-f0-9-]{36}$/.test(m.id)&&key(m.key)&&Number.isSafeInteger(m.ms)&&m.ms>=0&&m.ms<=86400000
+        &&typeof m.name==='string'&&m.name.length<=60&&typeof m.first==='boolean')
+      && new Set(p.moments.map(m=>m.id)).size===p.moments.length))
     && list(p.likes) && Array.isArray(p.books)&&p.books.length<=200
     && p.books.every(b=>b&&Object.keys(b).every(k=>['id','name','keys'].includes(k))
        && typeof b.id==='string' && /^[a-z0-9-]{8,48}$/.test(b.id) && typeof b.name==='string' && b.name.length<=180 && list(b.keys))
@@ -56,29 +63,40 @@ function valid(p){
     && [p.theme,p.shape].every(k=>typeof k==='string'&&/^[a-zA-Z0-9_-]{1,24}$/.test(k))
 }
 class ProviderError extends Error {
-  constructor(status){super('osu!');this.status=status}
+  constructor(status,delay=0){super('osu!');this.status=status;this.delay=delay}
 }
 async function provider(path,opts){
   // The pinned Workers runtime rejects redirect:'error' before making a request.
   // Never follow a redirect with app credentials or a user's bearer token.
-  const r=await fetch('https://osu.ppy.sh/'+path,{...opts,headers:{Accept:'application/json',...opts.headers},redirect:'manual',signal:AbortSignal.timeout(10000)})
-  if(!r.ok)throw new ProviderError(r.status)
+  const r=await fetch('https://osu.ppy.sh/'+path,{...opts,headers:{Accept:'application/json','User-Agent':'aoi/4.3 (https://github.com/ransomewares/aoi)',...opts.headers},redirect:'manual',signal:AbortSignal.timeout(10000)})
+  if(!r.ok)throw new ProviderError(r.status,Number(r.headers.get('Retry-After')))
   return await r.json()
 }
 // Only the application token is cached. Queries stay out of request URLs and D1.
-let catalogToken
+let catalogToken,grant,retryAt=0
+async function catalogAccess(clientId,clientSecret){
+  if(catalogToken&&catalogToken.until>now())return catalogToken
+  if(retryAt>now())throw new ProviderError(429)
+  if(!grant)grant=requestGrant(clientId,clientSecret).catch(e=>{
+    if(e.status===429)retryAt=now()+Math.max(60,e.delay||0)
+    throw e
+  }).finally(()=>{grant=null})
+  return grant
+}
+async function requestGrant(clientId,clientSecret){
+  const body=new URLSearchParams({client_id:clientId,client_secret:clientSecret,grant_type:'client_credentials',scope:'public'})
+  const auth=await provider('oauth/token',{method:'POST',body,headers:{'Content-Type':'application/x-www-form-urlencoded'}})
+  if(!auth.access_token)throw new ProviderError(503)
+  return catalogToken={value:auth.access_token,until:now()+Math.max(0,Number(auth.expires_in||600)-90)}
+}
 async function catalog(req,clientId,clientSecret){
   if(!(Number(req.headers.get('Content-Length'))>0&&Number(req.headers.get('Content-Length'))<=640))return fail(400,'size')
   const q=(await req.text()).trim()
   if(q.length<2||q.length>120||!/[\p{L}\p{N}]/u.test(q)||/[\x00-\x1f\\]|:\/\//.test(q))return fail(400,'query')
   for(let n=0;n<2;n++){
-    if(!catalogToken||catalogToken.until<=now()){
-      const body=new URLSearchParams({client_id:clientId,client_secret:clientSecret,grant_type:'client_credentials',scope:'public'})
-      const auth=await provider('oauth/token',{method:'POST',body,headers:{'Content-Type':'application/x-www-form-urlencoded'}})
-      if(!auth.access_token)return fail(503,'unavailable')
-      catalogToken={value:auth.access_token,until:now()+Math.max(0,Number(auth.expires_in||600)-90)}
-    }
-    const token=catalogToken
+    let token
+    try{token=await catalogAccess(clientId,clientSecret)}
+    catch(e){return e.status===429?fail(429,'retry'):fail(503,'unavailable')}
     try{
       const params=new URLSearchParams({q,s:'any',sort:'relevance_desc',nsfw:'false'})
       const data=await provider('api/v2/beatmapsets/search?'+params,{headers:{Authorization:'Bearer '+token.value}})
@@ -113,6 +131,17 @@ async function route(req,env){
   const limiter=path.startsWith('/oauth/')||path==='/v1/finish'||adminStart?env.AUTH_LIMIT:env.API_LIMIT
   if(ip&&limiter&&!(await limiter.limit({key:path==='/v1/catalog'?'catalog:'+ip:ip})).success)return fail(429,'retry')
   if(path==='/v1/catalog'&&method==='POST')return configured?catalog(req,clientId,clientSecret):fail(503,'unavailable')
+  if(method==='GET'&&path==='/listen')return sharePage(url,en)
+  if(method==='GET'&&/^\/song\/[1-9]\d{0,8}$/.test(path)){
+    let map
+    try{
+      if(configured&&!(url.searchParams.get('title')&&url.searchParams.get('artist'))){
+        const auth=await catalogAccess(clientId,clientSecret)
+        map=await provider('api/v2/beatmapsets/'+path.slice(6),{headers:{Authorization:'Bearer '+auth.value}})
+      }
+    }catch{/* An unavailable or deleted map can still play locally. */}
+    return sharePage(url,en,map)
+  }
   if(path==='/v1/usage'&&method==='POST'){
     if(req.headers.get('Origin')!=='http://tauri.localhost')return fail(403,'origin')
     const data=await body(req,256),at=now()
@@ -214,11 +243,30 @@ async function route(req,env){
     await stmt(db,'INSERT INTO sessions(hash,uid,name,expires) VALUES (?,?,?,?)',await digest(token),user.uid,user.name,now()+30*86400).run()
     return json({id:user.uid,name:user.name,token})
   }
+  if(path==='/v1/listen'&&method==='GET'){
+    if(req.headers.get('Origin')!=='http://tauri.localhost'||req.headers.get('Upgrade')?.toLowerCase()!=='websocket')return fail(403,'origin')
+    const ticket=req.headers.get('Sec-WebSocket-Protocol')?.match(/^aoi43,\s*([a-f0-9]{64})$/)?.[1]
+    if(!ticket)return fail(401,'ticket')
+    const pass=await stmt(db,'DELETE FROM room_tickets WHERE hash=? AND expires>? RETURNING room,session,hosting',await digest(ticket),now()).first()
+    if(!pass)return fail(401,'ticket')
+    const member=await stmt(db,'SELECT uid,name FROM sessions WHERE hash=? AND expires>?',pass.session,now()).first()
+    if(!member)return fail(401,'session')
+    const stub=env.ROOMS.get(env.ROOMS.idFromName(pass.room))
+    const addr='https://room/'+(pass.hosting?'create':'join')+'?'+new URLSearchParams(member)
+    return stub.fetch(addr,{headers:{Upgrade:'websocket','Sec-WebSocket-Protocol':'aoi43'}})
+  }
   const token=req.headers.get('Authorization')?.match(/^Bearer ([0-9a-f]{64})$/)?.[1]
   if(!token)return fail(401,'session')
   const hash=await digest(token)
   const user=await stmt(db,'SELECT uid,name FROM sessions WHERE hash=? AND expires>?',hash,now()).first()
   if(!user)return fail(401,'session')
+  if(path==='/v1/rooms'&&method==='POST'){
+    const data=await body(req,256)
+    if(typeof data?.room!=='string'||(data.room&&!tokenPattern.test(data.room)))return fail(400,'room')
+    const room=data.room||random(),ticket=random()
+    await stmt(db,'INSERT INTO room_tickets(hash,room,session,hosting,expires) VALUES (?,?,?,?,?)',await digest(ticket),await digest(room),hash,data.room?0:1,now()+30).run()
+    return json({room,ticket})
+  }
   if(path==='/v1/logout'&&method==='POST'){
     await stmt(db,'DELETE FROM sessions WHERE hash=?',hash).run()
     return json({ok:true})
@@ -230,14 +278,21 @@ async function route(req,env){
   }
   if(method==='GET'){
     const row=await stmt(db,'SELECT revision,payload FROM profiles WHERE uid=?',user.uid).first()
-    return json({id:user.uid,name:user.name,revision:row?.revision||0,profile:row?JSON.parse(row.payload):null})
+    const profile=row?JSON.parse(row.payload):null
+    if(profile&&url.searchParams.get('edition')!=='43')delete profile.moments
+    return json({id:user.uid,name:user.name,revision:row?.revision||0,profile})
   }
   if(method==='PUT'){
     const rev=Number(req.headers.get('If-Match')??-1)
     if(!Number.isSafeInteger(rev)||rev<0)return fail(400,'revision')
     const p=await body(req,maxBytes)
     if(!valid(p))return fail(422,'profile')
+    if(rev&&!p.moments){
+      const old=await stmt(db,'SELECT payload FROM profiles WHERE uid=? AND revision=?',user.uid,rev).first()
+      if(old)p.moments=JSON.parse(old.payload).moments
+    }
     const data=JSON.stringify(p)
+    if(enc.encode(data).length>maxBytes)return fail(413,'size')
     const result=rev===0?
       await stmt(db,'INSERT OR IGNORE INTO profiles(uid,revision,payload) VALUES (?,1,?)',user.uid,data).run():
       await stmt(db,'UPDATE profiles SET payload=?,revision=revision+1 WHERE uid=? AND revision=?',data,user.uid,rev).run()
@@ -250,7 +305,7 @@ export default {
   async fetch(req,env){try{return await route(req,env)}catch{return fail(503,'unavailable')}},
   async scheduled(_event,env){
     const db=env.DB
-    await db.batch([...['login','sessions','admin_sessions'].map(t=>stmt(db,'DELETE FROM '+t+' WHERE expires<=?',now())),
+    await db.batch([...['login','sessions','admin_sessions','room_tickets'].map(t=>stmt(db,'DELETE FROM '+t+' WHERE expires<=?',now())),
       stmt(db,'DELETE FROM usage_daily WHERE day<?',dayAt(now())-89)])
   }
 }

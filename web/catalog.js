@@ -38,7 +38,9 @@
  function unavailable(){
   status.textContent=tr('Поиск на osu! временно недоступен.');
   const retry=el('button','plain',tr('Повторить поиск'));retry.onclick=window.aoiCatalog;
-  status.append(retry)
+  const online=el('button','plain',tr('Искать на osu!')+' ↗'),query=input;
+  online.onclick=()=>window.__TAURI__.core.invoke('open_search',{query}).catch(()=>notify(tr('Не удалось открыть браузер'),true));
+  status.append(retry,online)
  }
  async function search(q,id){
   if(revision!==id)return;

@@ -184,6 +184,7 @@ async function applyChanges(nextVersion){
    showArt();renderFollowing();paintHeart();persistLater();
   }
   sourceSummary(db.sets);
+  window.dispatchEvent(new Event('aoi-refresh'));
   if($('gameLists').open)renderGameLists();
   if($('lineup').open)queueDraw();
   if(oldCount!==rows.length||oldSets!==sets.length)notify(tr('Медиатека обновлена · ')+fmt(rows.length)+tr(' записей'))

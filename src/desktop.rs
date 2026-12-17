@@ -242,6 +242,24 @@ pub async fn open_beatmap(id: u32) -> std::result::Result<(), String> {
         .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+pub async fn open_search(query: String) -> std::result::Result<(), String> {
+    if !(2..=120).contains(&query.chars().count()) || query.chars().any(char::is_control) {
+        return Err("Invalid search".into());
+    }
+    let mut url = tauri::Url::parse("https://osu.ppy.sh/beatmapsets").unwrap();
+    url.query_pairs_mut()
+        .append_pair("q", &query)
+        .append_pair("s", "any");
+    if cfg!(feature = "qa") {
+        return Ok(());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        open_browser(url.as_str()).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
 pub fn installed() -> bool {
     let Ok(key) =
         winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey(r"Software\aoi\Setup")

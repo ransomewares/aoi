@@ -89,6 +89,107 @@ impl Drop for Lame {
         }
     }
 }
+/// Extract just the selected interval. Packet timestamps let us skip decoding
+/// earlier minutes. Keep a little decoder lead-in for the MP3 bit reservoir.
+pub fn clip(audio: &Path, start: f64, seconds: u32, mix: &Mix) -> Result<Vec<u8>> {
+    ensure!(
+        (5..=30).contains(&seconds) && (0.0..=86400.).contains(&start),
+        "Clip range"
+    );
+    let mut stream = probe(audio)?;
+    let track = stream.default_track().context("Audio")?;
+    let id = track.id;
+    let p = &track.codec_params;
+    let mut decoder = symphonia::default::get_codecs().make(p, &Default::default())?;
+    let rate = p.sample_rate.context("Sample rate")?;
+    let channels = p.channels.context("Channels")?.count();
+    ensure!((1..=2).contains(&channels), "Stereo or mono only");
+    let mut render = Renderer::new(rate as i32, mix)?;
+    let time = p.time_base.context("Time base")?;
+    let first = (start * rate as f64).round() as u64;
+    let end = first + (seconds as u64 * mix.speed as u64 * rate as u64) / 100;
+    let mut samples = Vec::new();
+    let mut buffer: Option<SampleBuffer<i16>> = None;
+    loop {
+        let packet = match stream.next_packet() {
+            Ok(p) => p,
+            Err(symphonia::core::errors::Error::IoError(e))
+                if e.kind() == std::io::ErrorKind::UnexpectedEof =>
+            {
+                break
+            }
+            Err(e) => return Err(e.into()),
+        };
+        if packet.track_id() != id {
+            continue;
+        }
+        let convert = |ts| {
+            let t = time.calc_time(ts);
+            ((t.seconds as f64 + t.frac) * rate as f64).round() as u64
+        };
+        let pos = convert(packet.ts);
+        if pos >= end {
+            break;
+        }
+        if convert(packet.ts.saturating_add(packet.dur)).saturating_add(rate as u64) < first {
+            continue;
+        }
+        let decoded = match decoder.decode(&packet) {
+            Ok(audio) => audio,
+            Err(symphonia::core::errors::Error::DecodeError(_)) if pos < first => continue,
+            Err(e) => return Err(e.into()),
+        };
+        ensure!(
+            decoded.spec().channels.count() == channels
+                && decoded.spec().rate == rate
+                && decoded.capacity() <= 1_048_576,
+            "Audio format"
+        );
+        let lo = first.saturating_sub(pos) as usize;
+        let hi = decoded.frames().min((end - pos) as usize);
+        if lo >= hi {
+            continue;
+        }
+        if buffer
+            .as_ref()
+            .is_none_or(|b| b.capacity() < decoded.capacity() * channels)
+        {
+            buffer = Some(SampleBuffer::<i16>::new(
+                decoded.capacity() as u64,
+                *decoded.spec(),
+            ))
+        }
+        let pcm = buffer.as_mut().unwrap();
+        pcm.copy_interleaved_ref(decoded);
+        for slice in pcm.samples()[lo * channels..hi * channels].chunks(4096 * channels) {
+            samples.extend_from_slice(render.process(slice, channels)?);
+            ensure!(
+                samples.len() <= (seconds as usize + 1) * render.rate as usize * 2,
+                "Clip too large"
+            );
+        }
+    }
+    samples.extend_from_slice(render.process(&[], channels)?);
+    let frames = seconds as usize * 48000;
+    let step = render.rate as f64 / 48000.;
+    ensure!(
+        samples.len() / 2 >= ((frames - 12000) as f64 * step) as usize,
+        "Clip exceeds song length"
+    );
+    let mut out = Vec::with_capacity(frames * 4);
+    for i in 0..frames {
+        let f = i as f64 * step;
+        let frac = f.fract();
+        let gain = (i as f64 / 720.).min(1.).min((frames - i) as f64 / 3840.);
+        for ch in 0..2 {
+            let j = f as usize * 2 + ch;
+            let a = samples.get(j).copied().unwrap_or_default() as f64;
+            let b = samples.get(j + 2).copied().unwrap_or_default() as f64;
+            out.extend_from_slice(&(((a + (b - a) * frac) * gain) as i16).to_le_bytes())
+        }
+    }
+    Ok(out)
+}
 static LAME: OnceLock<libloading::Library> = OnceLock::new();
 fn transcode(
     audio: &Path,

@@ -58,6 +58,7 @@ pub struct Track {
     pub added: i64,
     pub played: i64,
     pub seconds: i64,
+    pub preview: Option<u32>,
     pub bpm: i64,
     pub variant: String,
     pub pics: Vec<Art>,

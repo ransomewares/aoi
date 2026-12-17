@@ -256,6 +256,14 @@ impl<'d> Object<'d> {
             _ => 0.,
         }
     }
+    pub fn preview(&self) -> Option<u32> {
+        let value = self.val("PreviewTime").ok()?;
+        if !matches!(value.kind, 1 | 5 | 6 | 7) {
+            return None;
+        }
+        let n = self.num("PreviewTime");
+        (0.0..86_400_000.0).contains(&n).then_some(n as u32)
+    }
     pub fn link(&self, n: &'static str) -> Result<Option<Object<'d>>> {
         let v = self.val(n)?;
         if v.kind == 0 {

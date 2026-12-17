@@ -16,11 +16,17 @@
 
 ![The aoi library with a panoramic cover, beatmap search and waveform seeking](docs/images/library-en.png)
 
-## aoi 4.1 · Sound and light
+## aoi 4.3.0 · Resonance
 
 [**Install aoi**](https://github.com/ransomewares/aoi/releases/latest/download/aoi-setup.exe) &nbsp; · &nbsp; [**Get the portable aoi.exe**](https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe)
 
-![Pick a folder and a desktop shortcut in aoi setup](docs/images/setup-en.png)
+Press <kbd>M</kbd> when the drop hits. Click its star above the waveform to jump back, or open ✦ next to the song title.
+
+| Moments | Clips | Together |
+| --- | --- | --- |
+| Set a custom start or share a link with the exact position and effects. | Turn 5–30 seconds of music and beatmap art into a local video. | Invite friends, request songs and pass control to another listener. |
+
+Use <kbd>Shift</kbd> + <kbd>M</kbd> to mute. Press <kbd>F11</kbd> for a scene that reacts to the music. Setup registers aoi links in Windows. Portable users can paste an invitation or a song link under **Moments → Open link**.
 
 ## First listen
 
@@ -68,7 +74,7 @@ Drag the cover to adjust the crop. The player remembers it for that background. 
 <details>
 <summary><b>What does signing in with osu! sync?</b></summary>
 
-Signing in is optional. Your aoi profile syncs favorites, personal playlists, theme and cover style. Install the matching beatmaps on each computer. Audio, local paths and listening history stay on your device.
+Signing in is optional. Your aoi profile syncs favorites, personal playlists, moments, theme and cover style. Each room member needs an osu! sign-in and the matching beatmaps. Audio, local paths and listening history stay on your device.
 
 **Usage statistics are off by default.** If you opt in, aoi sends a random installation ID, version, playback status and total listening seconds for the current UTC day. Daily reports are kept for up to 90 days, separately from accounts. Turn off **Settings → General → Share aoi usage statistics** to stop reporting and clear the installation ID.
 

@@ -1,13 +1,19 @@
 <!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' https://assets.ppy.sh http://beats.localhost https://a.ppy.sh https://osu.ppy.sh/images/layout/ blob: data:; media-src 'self' http://beats.localhost; connect-src 'self' https://api.github.com/repos/ransomewares/aoi/releases/latest https://*.workers.dev http://beats.localhost http://ipc.localhost ipc: blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' https://assets.ppy.sh http://beats.localhost https://a.ppy.sh https://osu.ppy.sh/images/layout/ blob: data:; media-src 'self' blob: http://beats.localhost; connect-src 'self' wss://aoi-sync.aoi-music.workers.dev https://api.github.com/repos/ransomewares/aoi/releases/latest https://*.workers.dev http://beats.localhost http://ipc.localhost ipc: blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>aoi</title><link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css"><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="panorama.css"><link rel="stylesheet" href="updates.css"><link rel="stylesheet" href="listening.css"><link rel="stylesheet" href="playback.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="launch.css"><link rel="stylesheet" href="scene.css"><link rel="stylesheet" href="light.css">
 <script defer src="stretch.js"></script><script defer src="locale.js"></script><script defer src="search.js"></script><script defer src="app.js"></script><script defer src="studio.js"></script><script defer src="marks.js"></script><script defer src="sequence.js"></script><script defer src="player.js"></script><script defer src="window.js"></script><script defer src="sync.js"></script><script defer src="cloud.js"></script><script defer src="connect.js"></script><script defer src="transitions.js"></script><script defer src="design.js"></script><script defer src="updates.js"></script><script defer src="listening.js"></script><script defer src="cards.js"></script><script defer src="journal.js"></script><script defer src="wrapped.js"></script><script defer src="organize.js"></script><script defer src="launch.js"></script><script defer src="scene.js"></script><script defer src="catalog.js"></script><script defer src="light.js"></script></head>
 <body class="boot">
+<link rel="stylesheet" href="resonance.css">
 <script defer src="usage.js"></script>
+<script defer src="moments.js"></script>
+<script defer src="ambient.js"></script>
+<script defer src="clip-art.js"></script>
+<script defer src="clips.js"></script>
+<script defer src="together.js"></script>
 <div id="roomLight" aria-hidden="true"><div></div><div></div></div>
 <header data-tauri-drag-region>
  <div class="brand" data-tauri-drag-region><button class="brandMark" title="Оформление"></button>aoi</div>
@@ -143,6 +149,7 @@
 <label class="setting">Подсветка в цвет обложки<input id="ambient" type="checkbox"></label>
 <label class="setting">Анимация спектра<input id="spectrumToggle" type="checkbox"></label>
 <label class="setting">Звуковая волна в медиатеке<input id="libraryWave" type="checkbox"></label>
+<label class="setting">Живая сцена в режиме погружения<input id="liveScene" type="checkbox"></label>
 <canvas id="sample" width="32" height="24" hidden></canvas></dialog>
 <dialog id="launchSettings">
  <div class="row bar"><h2 class="grow el">Заставка</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
@@ -190,7 +197,7 @@
   <p>Войди через официальный сайт osu!. Избранное, твои плейлисты и оформление появятся на других компьютерах с aoi.</p>
   <div id="cloudSetup"><label for="cloudHost">Сервер синхронизации</label><input id="cloudHost" type="url" autocomplete="off" placeholder="https://aoi-sync.example.workers.dev" spellcheck="false">
   <small>Введи адрес своего сервера aoi. Пароль osu! вводи только на osu.ppy.sh.</small></div>
-  <label class="setting" id="importRow">Добавить локальные лайки и плейлисты при первом входе<input type="checkbox" id="cloudImport" checked></label>
+  <label class="setting" id="importRow">Добавить локальные лайки, моменты и плейлисты при первом входе<input type="checkbox" id="cloudImport" checked></label>
   <button class="mini cloudMain" id="loginStart">Войти через osu! <span data-icon="right"></span></button>
   <form class="row" id="finishForm" hidden><input id="pin" inputmode="numeric" placeholder="Код из браузера" maxlength="8" autocomplete="one-time-code" pattern="[0-9]{8}" required><button class="mini" id="acceptPin">Подтвердить</button></form>
  </div>
@@ -200,7 +207,7 @@
   <button class="mini cloudMain" id="syncNow" data-icon="refresh">Синхронизировать</button>
  </div>
  <div id="cloudStatus" role="status"></div>
- <p class="cloudFooter">Сервер хранит имя и ID osu!, данные сеанса, ID треков, плейлисты, тему и формат обложки. Файлы, пути и история прослушивания остаются на устройстве.</p>
+ <p class="cloudFooter">Сервер хранит имя и ID osu!, данные сеанса, ID треков, плейлисты, моменты, тему и формат обложки. Файлы, пути и история прослушивания остаются на устройстве.</p>
  <button class="plain" id="erase" hidden>Удалить облачный профиль</button>
 </dialog>
 <dialog id="prefs">
@@ -241,7 +248,7 @@
  <div class="path row"><span class="grow" id="source"></span><button class="plain" id="changeSource">Изменить</button></div>
  <div class="row"><p id="sourceInfo" class="grow"></p><button id="auto" class="plain">Выбрать другую</button></div>
  </section>
- <div class="footnote row"><span id="appVersion">aoi 4.2.0</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
+ <div class="footnote row"><span id="appVersion">aoi 4.3.0</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
 </dialog>
 <dialog id="wrapped" aria-labelledby="wrappedHeading">
  <div class="row bar"><h2 class="grow" id="wrappedHeading">aoi Wrapped</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
@@ -264,7 +271,34 @@
  <div class="row updateActions"><button class="plain" id="releasePage">Что нового</button><button class="mini" id="releaseDownload" data-icon="download">Скачать aoi.exe</button></div>
  <p id="updateError" role="status" hidden></p>
 </dialog>
+<dialog id="resonance" aria-labelledby="resTitle">
+ <div class="row bar"><h2 class="grow el" id="resTitle">Моменты</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
+ <div class="choices row" id="resTabs"><button data-pane="moments">Моменты</button><button data-pane="clips">Клипы</button><button data-pane="friends">Вместе</button></div>
+ <section id="moments">
+  <div id="momentTrack"></div>
+  <div class="row momentActions"><button class="mini" id="markHere" data-icon="plus">Сохранить момент</button><button class="plain" id="mapPreview" data-icon="play">Превью карты</button></div>
+  <div id="pins"></div>
+  <div class="row linkActions"><button id="shareSong" class="plain" data-icon="share">Ссылка на песню</button><button class="plain" id="receiveLink" data-icon="external">Открыть ссылку</button></div>
+ </section>
+ <section id="clips" hidden>
+  <div class="clipPreview"><canvas id="clipScreen"></canvas></div>
+  <fieldset id="clipForm">
+   <div class="row"><label for="clipStart">Начало клипа</label><input id="clipStart" type="range" min="0" max="0" step=".1"><output id="clipTime"></output><button class="plain" id="clipHere">Сейчас</button></div>
+   <div class="row"><label for="clipSeconds">Длина клипа</label><input id="clipSeconds" type="range" min="5" max="30" value="15"><output id="clipLength"></output></div>
+   <div class="row">
+    <select id="clipStyle" aria-label="Стиль клипа"><option>Vinyl</option><option>Cinema</option><option>Glass</option><option>Minimal</option></select>
+    <select id="clipAspect" aria-label="Формат клипа"><option>9:16</option><option>16:9</option><option>1:1</option><option>21:9</option></select>
+    <label><input type="checkbox" id="clipFx" checked>Эффекты</label>
+    <label><input type="checkbox" id="clipBrand" checked>made with aoi</label>
+   </div>
+  </fieldset>
+  <div class="row"><button id="makeClip" class="mini">Создать клип</button><button id="stopClip" class="plain" hidden>Отмена</button>
+  <span id="clipStatus" class="grow el" role="status"></span><button class="plain" id="clipFolder" data-icon="external" hidden>Мои файлы</button></div>
+ </section>
+ <section id="friends" hidden></section>
+</dialog>
 <dialog id="immersion" aria-labelledby="cinemaTitle">
+ <canvas id="sky" aria-hidden="true"></canvas>
  <div id="turntable"><div id="cinemaDisc" aria-hidden="true"><canvas id="cinemaLabel" width="256" height="256"></canvas></div><div id="cinemaArt"></div></div>
  <div class="row cinemaTop"><strong>aoi</strong><span class="grow"></span><button class="icon" id="cinemaMode" data-icon="disc" title="Виниловая сцена" aria-pressed="false"></button><button class="icon" id="cinemaShare" data-icon="share" title="Карточка трека"></button><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
  <div class="cinemaBottom">

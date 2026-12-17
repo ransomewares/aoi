@@ -68,6 +68,7 @@ for(const [id,action] of [['title',locateCurrent],['artist',()=>songsBy(current)
  node.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();action()}}
 }
 function enqueue(t,next){
+ if(window.aoiParty?.following)return window.aoiParty.request(t);
  if(!t?.hasAudio){notify(tr('Нет аудиофайла.'),true);return}
  forgetQueueEdit();
  const old=up.indexOf(t,manual);if(old!==-1)up.splice(old,1);

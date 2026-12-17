@@ -8,6 +8,10 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS session_expires ON sessions(expires);
 CREATE INDEX IF NOT EXISTS session_user ON sessions(uid);
+CREATE TABLE IF NOT EXISTS room_tickets (
+  hash TEXT PRIMARY KEY, room TEXT NOT NULL, session TEXT NOT NULL, hosting INTEGER NOT NULL, expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS room_expiry ON room_tickets(expires);
 CREATE TABLE IF NOT EXISTS profiles (
   uid INTEGER PRIMARY KEY, revision INTEGER NOT NULL, payload TEXT NOT NULL
 );

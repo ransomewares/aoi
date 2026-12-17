@@ -84,7 +84,9 @@ function saveSession(){
 }
 function persistLater(){clearTimeout(persistTimer);persistTimer=setTimeout(saveSession,650)}
 function resumeTrack(){
- if(startAt>1&&startAt<player.duration-2)player.currentTime=startAt;
+ const jump=window.aoiMoments?.takeStart(current,startAt);
+ if(Number.isFinite(jump)&&jump>=0&&jump<player.duration)player.currentTime=jump;
+ else if(startAt>1&&startAt<player.duration-2)player.currentTime=startAt;
  startAt=0;syncRate();persistLater();mediaPosition()
 }
 setInterval(()=>{if(ready&&!player.paused&&current){write('pos',{key:current.key,time:player.currentTime});mediaPosition()}},2200);
@@ -120,6 +122,7 @@ function selectedTrack(t,why){
  trackInStage()
 }
 function move(step,autoplay=!player.paused||wantPlay,auto=false){
+ if(window.aoiParty?.blocked())return;
  if(!current||loading||exportView())return;
  let t,why='next';
  if(step<0){
@@ -136,6 +139,7 @@ function move(step,autoplay=!player.paused||wantPlay,auto=false){
 }
 function ended(){
  playing(false);wantPlay=false;
+ if(window.aoiParty?.following)return;
  if(loopB!==null){player.currentTime=loopA;playNow();return}
  if(exportView()){pendingNext=true;return}
  if(sleepAt===-1){setSleep(0);return}
@@ -221,6 +225,7 @@ function repaintQueue(){
  }
 }
 function queueChanged(){
+ window.aoiParty?.changed();
  $('queue').title=fmt(up.length)+tr(' в очереди');
  $('upcoming').textContent=up.length?tr('Дальше · ')+fmt(up.length):tr('Очередь пуста');
  $('noQueue').hidden=!!up.length;$('saveQueue').disabled=!up.length;$('clearQueue').hidden=!up.length;queueList.style.height=up.length*queueHeight+'px';

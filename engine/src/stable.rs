@@ -19,6 +19,7 @@ struct Map {
     id: i64,
     set: i64,
     seconds: i64,
+    preview: Option<u32>,
     bpm: i64,
 }
 struct Reader<'a>(&'a [u8]);
@@ -94,7 +95,7 @@ fn read_index(root: &Path) -> Result<HashMap<(String, String), Map>> {
         }
         r.take(4)?;
         m.seconds = (r.int()? as i64 / 1000).max(0);
-        r.take(4)?;
+        m.preview = u32::try_from(r.int()?).ok();
         let n = r.count(2_000_000)?;
         for p in r.take(n * 17)?.chunks_exact(17) {
             if p[16] != 0 {
@@ -235,6 +236,7 @@ fn parse(path: &Path, art: bool) -> Result<Map> {
             let v = v.trim();
             match k.trim() {
                 "AudioFilename" => m.audio = v.into(),
+                "PreviewTime" => m.preview = v.parse().ok(),
                 "Title" => m.title = v.into(),
                 "TitleUnicode" => m.tu = v.into(),
                 "Artist" => m.artist = v.into(),
@@ -357,6 +359,7 @@ pub fn read(root: &Path, songs: &Path, progress: &dyn Fn(usize, usize)) -> Resul
                 set_id: m.set,
                 source: m.source.clone(),
                 seconds: m.seconds,
+                preview: m.preview,
                 bpm: m.bpm,
                 played: m.played,
                 variant: if variants {

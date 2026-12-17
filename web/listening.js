@@ -137,6 +137,7 @@
   }
   if(!panel.open)return;
   wake();
+  if(e.code==='KeyM'&&!e.ctrlKey&&!e.altKey){e.preventDefault();if(!e.repeat)e.shiftKey?$('mute').click():window.aoiMoments?.add();return}
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();panel.close();return}
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle()}
   if(e.code==='ArrowUp'||e.code==='ArrowDown'){e.preventDefault();move(e.code==='ArrowUp'?-1:1)}

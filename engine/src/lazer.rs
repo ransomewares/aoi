@@ -143,6 +143,7 @@ fn index(db: &realm::Db, root: &Path, progress: &dyn Fn(usize, usize)) -> Result
                 row.priority = priority;
                 row.bpm = b.num("BPM").round() as i64;
                 row.seconds = (length / 1000.).round() as i64;
+                row.preview = m.preview().or_else(|| b.preview()).or(row.preview);
             }
             if let Some(p) = image {
                 row.add_art(p.clone(), ext(&bg), diff, last > row.played)
