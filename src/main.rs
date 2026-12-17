@@ -2,6 +2,7 @@
 mod desktop;
 mod library;
 mod links;
+mod lyrics;
 mod presence;
 mod streaming;
 use anyhow::{bail, ensure, Context, Result};
@@ -337,6 +338,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             message,
             links::launch_link,
+            lyrics::lyrics,
+            lyrics::lyrics_cancel,
             export_files,
             desktop::account,
             desktop::hardware,
@@ -351,6 +354,7 @@ fn main() {
         ])
         .on_window_event(|w, event| match event {
             WindowEvent::CloseRequested { api, .. } => {
+                lyrics::stop();
                 let lib = w.state::<Library>();
                 if lib.busy.load(Ordering::Acquire) {
                     lib.exit.store(true, Ordering::Release);

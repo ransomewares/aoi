@@ -129,6 +129,16 @@ fn index(db: &realm::Db, root: &Path, progress: &dyn Fn(usize, usize)) -> Result
                 let tu = m.text("TitleUnicode");
                 row.title = first(&[&m.text("Title"), &tu, "Без названия"]);
                 row.artist = first(&[&m.text("Artist"), &au, "Неизвестный артист"]);
+                row.original_title = if tu != row.title {
+                    tu.clone()
+                } else {
+                    String::new()
+                };
+                row.original_artist = if au != row.artist {
+                    au.clone()
+                } else {
+                    String::new()
+                };
                 row.mapper = first(&[
                     &m.link("Author")?
                         .map(|a| a.text("Username"))

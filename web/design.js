@@ -62,6 +62,7 @@ function ambientArt(data,color){
  for(const layer of haze.children)layer.classList.toggle('lit',fresh===layer&&!!data);
 }
 const keyMap=[
+ ['Текст песни','L'],
  ['Режим погружения','F11'],['Карточка трека','Ctrl','Shift','C'],
  ['Воспроизведение и пауза','Пробел'],['Предыдущий и следующий трек','↑','↓'],
  ['Перемотка на 5 секунд','←','→'],['Громкость','−','+'],

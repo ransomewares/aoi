@@ -16,9 +16,13 @@
 
 ![The aoi library with a panoramic cover, beatmap search and waveform seeking](docs/images/library-en.png)
 
-## aoi 4.3.0 · Resonance
+## aoi 4.3.1 · Kotoba
 
 [**Install aoi**](https://github.com/ransomewares/aoi/releases/latest/download/aoi-setup.exe) &nbsp; · &nbsp; [**Get the portable aoi.exe**](https://github.com/ransomewares/aoi/releases/latest/download/aoi.exe)
+
+Press <kbd>L</kbd> for **lyrics**. Enable Quick search to look up the current song and prepare the next two in your queue. LRCLIB receives their titles and artists. Your audio stays on your PC. Click a line to jump back, or press <kbd>F11</kbd> to sing along over beatmap art.
+
+Open an Enhanced LRC or TTML file for existing word timings. For line-synced lyrics, try **Sync words**. The optional Whisper Base download is about 235 MB. Analysis runs locally on one CPU thread, saves the result and exits. Uncertain lines keep their line timing. Right-click a line and tap <kbd>Space</kbd> as each word starts to correct it.
 
 Press <kbd>M</kbd> when the drop hits. Click its star above the waveform to jump back, or open ✦ next to the song title.
 

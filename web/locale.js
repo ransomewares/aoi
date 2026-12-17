@@ -1,6 +1,7 @@
 'use strict';
 // Only UI strings are localized. Song, artist and playlist names stay as imported.
 const english = {
+ "Текст песни":"Lyrics","Текст песни (L)":"Lyrics (L)","Текст в клипе":"Lyrics in clip",
  "Сохранить момент":"Save moment",
  "Создать клип":"Create clip","Стиль клипа":"Clip style","Формат клипа":"Aspect ratio",
  "Начало клипа":"Start time","Длина клипа":"Length","Сейчас":"Now",

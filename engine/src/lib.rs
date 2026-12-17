@@ -11,6 +11,12 @@ use std::{
 pub mod analysis;
 mod lazer;
 pub mod media;
+
+pub fn file_hash(path: &Path) -> Result<String> {
+    let mut sha = Sha256::new();
+    std::io::copy(&mut fs::File::open(path)?, &mut sha)?;
+    Ok(format!("{:x}", sha.finalize()))
+}
 mod realm;
 mod render;
 mod sources;
@@ -52,6 +58,10 @@ pub struct Track {
     pub set_id: i64,
     pub title: String,
     pub artist: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub original_title: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub original_artist: String,
     pub mapper: String,
     pub alt: String,
     pub format: String,

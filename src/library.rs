@@ -582,6 +582,19 @@ impl Library {
         *last = Some(next.clone());
         Ok(next)
     }
+    pub(crate) fn lyric_audio(&self, version: u32, id: usize) -> Result<PathBuf> {
+        let index = self
+            .index()
+            .filter(|x| x.version == version)
+            .context("Library changed")?;
+        let track = index
+            .cat
+            .tracks
+            .get(id)
+            .filter(|t| t.has_audio)
+            .context("Missing audio")?;
+        Ok(track.audio.clone())
+    }
     pub fn is_current(&self, version: u32, id: usize) -> bool {
         self.stream
             .lock()

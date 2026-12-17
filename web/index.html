@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' https://assets.ppy.sh http://beats.localhost https://a.ppy.sh https://osu.ppy.sh/images/layout/ blob: data:; media-src 'self' blob: http://beats.localhost; connect-src 'self' wss://aoi-sync.aoi-music.workers.dev https://api.github.com/repos/ransomewares/aoi/releases/latest https://*.workers.dev http://beats.localhost http://ipc.localhost ipc: blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' https://assets.ppy.sh http://beats.localhost https://a.ppy.sh https://osu.ppy.sh/images/layout/ blob: data:; media-src 'self' blob: http://beats.localhost; connect-src 'self' https://lrclib.net wss://aoi-sync.aoi-music.workers.dev https://api.github.com/repos/ransomewares/aoi/releases/latest https://*.workers.dev http://beats.localhost http://ipc.localhost ipc: blob:; object-src 'none'; base-uri 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>aoi</title><link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="player.css"><link rel="stylesheet" href="connect.css"><link rel="stylesheet" href="window.css"><link rel="stylesheet" href="design.css"><link rel="stylesheet" href="panorama.css"><link rel="stylesheet" href="updates.css"><link rel="stylesheet" href="listening.css"><link rel="stylesheet" href="playback.css"><link rel="stylesheet" href="library.css"><link rel="stylesheet" href="launch.css"><link rel="stylesheet" href="scene.css"><link rel="stylesheet" href="light.css">
@@ -14,6 +14,9 @@
 <script defer src="clip-art.js"></script>
 <script defer src="clips.js"></script>
 <script defer src="together.js"></script>
+<link rel="stylesheet" href="lyrics.css">
+<script defer src="lrc.js"></script>
+<script defer src="lyrics.js"></script>
 <div id="roomLight" aria-hidden="true"><div></div><div></div></div>
 <header data-tauri-drag-region>
  <div class="brand" data-tauri-drag-region><button class="brandMark" title="Оформление"></button>aoi</div>
@@ -248,7 +251,7 @@
  <div class="path row"><span class="grow" id="source"></span><button class="plain" id="changeSource">Изменить</button></div>
  <div class="row"><p id="sourceInfo" class="grow"></p><button id="auto" class="plain">Выбрать другую</button></div>
  </section>
- <div class="footnote row"><span id="appVersion">aoi 4.3.0</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
+ <div class="footnote row"><span id="appVersion">aoi 4.3.1</span><button id="checkUpdate" aria-live="polite"></button><div class="grow"></div><button id="licenses">Лицензии</button></div>
 </dialog>
 <dialog id="wrapped" aria-labelledby="wrappedHeading">
  <div class="row bar"><h2 class="grow" id="wrappedHeading">aoi Wrapped</h2><button class="icon exit" data-icon="close" title="Закрыть"></button></div>
@@ -291,6 +294,7 @@
     <label><input type="checkbox" id="clipFx" checked>Эффекты</label>
     <label><input type="checkbox" id="clipBrand" checked>made with aoi</label>
    </div>
+   <label id="lyricClipOption" hidden><input type="checkbox" id="clipLyrics">Текст в клипе</label>
   </fieldset>
   <div class="row"><button id="makeClip" class="mini">Создать клип</button><button id="stopClip" class="plain" hidden>Отмена</button>
   <span id="clipStatus" class="grow el" role="status"></span><button class="plain" id="clipFolder" data-icon="external" hidden>Мои файлы</button></div>

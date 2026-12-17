@@ -12,6 +12,30 @@
 
 <!-- Следующую правку опиши здесь. Для релиза перенеси готовые пункты в раздел с номером версии. -->
 
+Пока звучит один трек, aoi может подготовить слова следующего. Нажми **L** или кнопку с ноткой у обложки.
+
+### Текст песни
+
+- **Быстрый поиск.** Включи его один раз, чтобы автоматически искать текст текущей песни и двух следующих в очереди. В LRCLIB отправляются названия и исполнители. Найденный текст сохраняется на компьютере и открывается без сети.
+- **В ритме трека.** Нажми на строку для перехода к ней или открой **F11**, чтобы читать поверх фона карты. Подсветка следует за перемоткой и изменением скорости. В **✦ → Клипы** можно добавить текст в видео.
+- **Своя разметка.** Открой TXT, LRC, Enhanced LRC или TTML. Добавь перевод из файла или ромадзи. Кнопки **−** и **+** сдвигают текст на 100 мс. Правый клик по строке позволяет отметить начало каждого слова пробелом.
+
+### Обработка на компьютере
+
+- **По словам.** Лёгкий модуль Whisper Base загружается отдельно, около 235 МБ. Для вычислений используется один поток CPU. При включённой автоподготовке aoi обрабатывает текущую песню и затем ближайшую в очереди. После обработки модель выгружается. Для готовых меток модуль не нужен.
+- **Короткие версии.** Можно сопоставить строки с нарезкой или создать черновик по аудио. Вокал и инструменты иногда мешают распознаванию. При неуверенном результате остаётся подсветка строк. Для повторной разметки доступен дополнительный HyperSync для некоммерческого использования.
+
+<details>
+<summary><b>English · Kotoba</b></summary>
+
+- **Lyrics.** Press **L** or select the music note above the cover. Click a line to seek, open **F11** to sing along over beatmap art or add timed lyrics to a clip.
+- **Quick search.** Opt in to look up this track and the next two in your queue. LRCLIB receives titles and artist names. Your audio stays on your PC. Saved lyrics work offline.
+- **Timing.** Open a TXT, LRC, Enhanced LRC or TTML file, import a translation or add romaji. Adjust the offset in 100 ms steps. Right-click a line and tap **Space** as each word starts.
+- **Local analysis.** The optional Whisper Base download is about 235 MB. Enable automatic word timing to process this track and then the next on one CPU thread. The model exits when finished. Existing word timestamps work without it.
+- **Cuts and drafts.** Match a reference to a shorter version or transcribe a draft. Recognition can make mistakes. Lines without reliable word timing keep their line highlights. HyperSync is an optional alternative for non-commercial use.
+
+</details>
+
 ## 4.3.0 · Резонанс
 
 *17 декабря 2026*

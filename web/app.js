@@ -1,6 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id), $$=sel=>[...document.querySelectorAll(sel)];
 const paths={
+ verses:'M4 5h16M4 10h10M4 15h6M20 11v6.2a2.8 2.8 0 1 1-2.8-2.8H20M20 11l-4 1',
  grip:'M8 5h.2M16 5h.2M8 12h.2M16 12h.2M8 19h.2M16 19h.2',
  undo:'M9 5l-6 6 6 6M3 11h11a6 6 0 016 6v2',
  external:'M14 4h6v6M20 4L9 15M10 5H5a1 1 0 00-1 1v13a1 1 0 001 1h13a1 1 0 001-1v-5',
@@ -561,6 +562,7 @@ const connected=window.__TAURI__.event.listen('reply',async e=>{
   case 'toggle':if(!loading)toggle();break;
   case 'previous':if(!loading)move(-1,true);break;
   case 'next':if(!loading)move(1,true);break;
+  case 'lyricProgress':window.aoiLyrics?.progress(m);break;
   case 'compact':document.body.classList.toggle('compact',m.compact);window.dispatchEvent(new Event('aoi-display'));$('mini').title=m.compact?tr('Развернуть (Ctrl M)'):tr('Мини-плеер поверх окон (Ctrl M)');break;
   case 'config':
    window.dispatchEvent(new CustomEvent('aoi-edition',{detail:!!m.installed}));

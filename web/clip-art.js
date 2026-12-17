@@ -1,7 +1,7 @@
 'use strict';
 // Same scene for the small preview and the encoder. All coordinates in output pixels.
 function clipScene(canvas,art,settings){
- const {width:w,height:h,title,artist,style,color,tag,brand,seconds}=settings;
+ const {width:w,height:h,title,artist,style,color,tag,brand,seconds,lyric}=settings;
  const c=canvas.getContext('2d',{alpha:false}),unit=Math.min(w,h),tall=h>=w,square=h===w,wide=w/h>2;
  const vinyl=style==='Vinyl',film=style==='Cinema',glass=style==='Glass',minimal=style==='Minimal';
  const side=square?w*.46:tall?w*(vinyl?.62:.7):unit*(wide?.59:.54),left=tall?w*.1:w*.075;
@@ -86,6 +86,25 @@ function clipScene(canvas,art,settings){
   for(let i=0;i<count;i++){
    const height=unit*(.005+(.035+energy*.05)*bins[i]);
    rounded(txtX+i*step,baseline-height/2,step*.53,height,step*.265,i/count<=fraction?color:'#ffffff55')
+  }
+  if(lyric){
+   const now=lyric.at+s*lyric.speed*1000,line=lyric.lines.findLast(l=>l.t<=now);
+   if(line&&now<(line.end??line.t+8500)+400){
+    c.save();c.font='700 '+unit*.043+'px "Segoe UI", sans-serif';c.textBaseline='middle';
+    const available=w*(brand?.65:.86),width=c.measureText(line.text).width;
+    const ratio=Math.min(1,available/Math.max(1,width));
+    c.translate(brand?w-left-width*ratio:(w-width*ratio)/2,h-unit*.072);c.scale(ratio,1);
+    c.shadowBlur=6;c.shadowColor='#080812';c.fillStyle='white';c.fillText(line.text,0,0);
+    if(line.words){
+     let edge=0;
+     for(const [a,b,text] of line.words){
+      if(now<a)break;
+      edge+=c.measureText(text).width*(b?Math.min(1,(now-a)/(b-a)):1)
+     }
+     c.beginPath();c.rect(0,-unit*.05,edge,unit*.1);c.clip();c.fillStyle=color;c.fillText(line.text,0,0)
+    }
+    c.restore()
+   }
   }
   if(brand)letter('made with aoi',left,h-unit*.062,unit*.026,600,'#ffffffa8',w*.45)
  }

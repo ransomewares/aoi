@@ -2,7 +2,7 @@
 (()=>{
  const screen=$('clipScreen'),form=$('clipForm'),start=$('clipStart'),length=$('clipSeconds'),status=$('clipStatus');
  const sizes={'9:16':[720,1280],'16:9':[1280,720],'1:1':[960,960],'21:9':[1344,576]};
- const controls=['clipStyle','clipAspect','clipFx','clipBrand','clipSeconds'];
+ const controls=['clipStyle','clipAspect','clipFx','clipBrand','clipSeconds','clipLyrics'];
  const visible=()=>$('resonance').open&&!$('clips').hidden;
  const art=()=>image.complete&&image.naturalWidth&&!image.hidden?image:null;
  let job=null,frame=0,last=0;
@@ -11,6 +11,7 @@
   const color=getComputedStyle(document.documentElement).getPropertyValue('--pink').trim();
   const mode=mix.mode==='Оригинал'?'':mix.mode==='Вручную'?(mix.speed/100).toFixed(2)+'×':mix.mode;
   return {width,height,style:$('clipStyle').value,seconds:+length.value,brand:$('clipBrand').checked,
+    lyric:$('clipLyrics').checked?window.aoiLyrics?.clip(+start.value,mix.speed/100,+length.value):null,
     title:current?.title||'',artist:current?.artist||'',color,tag:[mode,current?.bpm?current.bpm+' BPM':''].filter(Boolean).join('   ·   '),mix:{...mix,bitrate:320}}
  }
  function show(s){status.textContent=s;status.title=s}
@@ -42,11 +43,11 @@
  }
  for(const id of controls){
   const node=$(id),key='aoi.'+id;
-  if(store[key]!=null){
+  if(id!=='clipLyrics'&&store[key]!=null){
    if(node.type==='checkbox')node.checked=read(key,true);
    else if(node.type==='range'||[...node.options].some(o=>o.value===store[key]))node.value=store[key]
   }
-  node.onchange=()=>{store[key]=node.type==='checkbox'?node.checked:node.value;preview()}
+  node.onchange=()=>{if(id!=='clipLyrics')store[key]=node.type==='checkbox'?node.checked:node.value;preview()}
  }
  start.oninput=length.oninput=()=>preview();
  on('clipHere',()=>preview(player.currentTime));

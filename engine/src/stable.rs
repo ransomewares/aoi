@@ -354,6 +354,16 @@ pub fn read(root: &Path, songs: &Path, progress: &dyn Fn(usize, usize)) -> Resul
                 id: cat.tracks.len(),
                 added,
                 artist: first(&[&m.artist, &m.au, "Неизвестный артист"]),
+                original_artist: if m.au != m.artist {
+                    m.au.clone()
+                } else {
+                    String::new()
+                },
+                original_title: if m.tu != title {
+                    m.tu.clone()
+                } else {
+                    String::new()
+                },
                 title,
                 mapper: first(&[&m.author, "Неизвестный маппер"]),
                 set_id: m.set,

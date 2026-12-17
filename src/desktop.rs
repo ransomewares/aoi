@@ -128,7 +128,7 @@ pub fn background(win: &WebviewWindow, hidden: bool) {
         let _ = view.SetMemoryUsageTargetLevel(level);
     });
 }
-fn home() -> PathBuf {
+pub(crate) fn home() -> PathBuf {
     #[cfg(feature = "qa")]
     if let Some(dir) = std::env::var_os("AOI_TEST") {
         return PathBuf::from(dir);
